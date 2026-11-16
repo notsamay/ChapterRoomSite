@@ -102,7 +102,7 @@ export default function Launch() {
         <div className="cr-launch-gfx">
           <div className="cr-head cr-launch-head" data-reveal>
             <Title text="where we’re / launching." />
-            <p className="cr-sub">Spring 2027, starting at UW–Madison, the University of South Carolina and Clemson.</p>
+            <p className="cr-sub">Spring 2027, starting at <span className="cr-nowrap">UW–Madison</span>, the University of South Carolina and Clemson.</p>
           </div>
           <div className="cr-launch-map">
             <LaunchMap />

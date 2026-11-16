@@ -70,6 +70,15 @@ export default function Security() {
               );
             })}
           </div>
+          {/* Phones: the levels sit in one row of short buttons, and the picked level's line reads under them.
+              All three lines share one spot, so the page doesn't jump as the levels change. */}
+          <div className="cr-sec-lines">
+            {LEVELS.map((l, i) => (
+              <p key={l.title} className="cr-sec-line" data-on={i === current} aria-hidden={i !== current}>
+                {l.line}
+              </p>
+            ))}
+          </div>
         </div>
         <div className="cr-sec-panel cr-split-r" data-reveal>
           <div className="cr-sec-glow" aria-hidden="true" />

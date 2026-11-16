@@ -27,7 +27,7 @@ export default function Phone({
       <span className="cr-phone-btn" data-side="l" data-b="down" aria-hidden="true" />
       <span className="cr-phone-btn" data-side="r" data-b="side" aria-hidden="true" />
       <div className="cr-phone-screen">
-        <AutoVideo clip={clip} alt={alt} className={animate ? "cr-anim" : undefined} />
+        <AutoVideo clip={clip} alt={alt} className={animate ? "cr-anim" : undefined} eager={keep} />
         <span className="cr-phone-island" aria-hidden="true" />
       </div>
     </div>

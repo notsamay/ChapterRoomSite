@@ -22,6 +22,20 @@ export default function Nav({ base = "" }: { base?: string }) {
   const [open, setOpen] = useState(false);
   const close = () => setOpen(false);
 
+  // The menu closes with Escape, or once you scroll the page away from it.
+  useEffect(() => {
+    if (!open) return;
+    const y0 = window.scrollY;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    const onScroll = () => Math.abs(window.scrollY - y0) > 60 && setOpen(false);
+    window.addEventListener("keydown", onKey);
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("scroll", onScroll);
+    };
+  }, [open]);
+
   // Gets out of the way while you read. It hides once you've clearly scrolled down (48px in one
   // direction, so small nudges don't make it flicker), comes back after a short scroll up (16px),
   // is always there near the top of the page, and shows when the mouse goes to the top of the screen.
@@ -115,18 +129,19 @@ export default function Nav({ base = "" }: { base?: string }) {
           <button
             type="button"
             className="cr-burger"
-            aria-label="Menu"
+            aria-label={open ? "Close menu" : "Menu"}
             aria-expanded={open}
+            aria-controls="cr-menu"
             onClick={() => setOpen((o) => !o)}
           >
             <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-              <path d="M4 7h16M4 12h16M4 17h16" />
+              <path d={open ? "M6 6l12 12M18 6L6 18" : "M4 7h16M4 12h16M4 17h16"} />
             </svg>
           </button>
         </nav>
       </div>
       {open && (
-        <div className="cr-nav-menu">
+        <div id="cr-menu" className="cr-nav-menu">
           {MENU.map((l) => (
             <a key={l.href} href={base + l.href} onClick={close}>
               {l.label}

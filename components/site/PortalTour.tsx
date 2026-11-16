@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useAutoTabs, useInView } from "./useAutoTabs";
 
 // The officer web portal in a plain browser window: real captures of its pages (the sample org,
@@ -16,6 +16,11 @@ export default function PortalTour({ shots, children, step = 3800 }: { shots: Po
     inView
   );
   const on = shots[current];
+  // The first page loads with the page; the others wait until the window has been on screen once.
+  const [seen, setSeen] = useState(false);
+  useEffect(() => {
+    if (inView) setSeen(true);
+  }, [inView]);
 
   return (
     <div ref={ref} className="cr-pt">
@@ -29,7 +34,7 @@ export default function PortalTour({ shots, children, step = 3800 }: { shots: Po
         <div className="cr-pt-screen">
           {shots.map((s, i) => (
             // eslint-disable-next-line @next/next/no-img-element
-            <img key={s.id} src={`/kit/portal/${s.id}.webp`} alt="" width={2000} height={1250} loading="lazy" data-on={i === current} />
+            <img key={s.id} src={i === 0 || seen ? `/kit/portal/${s.id}.webp` : undefined} alt="" width={2000} height={1250} loading="lazy" data-on={i === current} />
           ))}
         </div>
       </div>

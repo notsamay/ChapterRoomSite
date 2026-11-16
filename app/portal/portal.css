@@ -668,3 +668,34 @@ a.pt-stat:hover { background: var(--s2); }
 .pt-capture-facts dt { color: var(--muted); }
 .pt-capture-facts dd { margin: 0; min-width: 0; }
 .pt-capture-actions { display: flex; justify-content: flex-end; }
+
+/* ── Glass ───────────────────────────────────────────────────────────────────────
+   The layers that sit over the page are frosted: the page behind a drawer or a dialog blurs, the
+   drawer and the dialog are see-through white (dark grey in dark mode) with a thin light edge, and
+   the selection bar and toasts are frosted near-black. Neutrals only, in both themes. */
+.pt-root {
+  --glass: rgba(255, 255, 255, 0.74);
+  --glass-edge: inset 0 0 0 1px rgba(255, 255, 255, 0.65);
+  --glass-bar: rgba(11, 18, 14, 0.78);
+  --glass-blur: blur(22px) saturate(1.6);
+}
+@media (prefers-color-scheme: dark) {
+  .pt-root:not([data-theme="light"]) { --glass: rgba(18, 18, 18, 0.72); --glass-edge: inset 0 0 0 1px rgba(255, 255, 255, 0.08); --glass-bar: rgba(38, 38, 38, 0.72); }
+}
+.pt-root[data-theme="dark"] { --glass: rgba(18, 18, 18, 0.72); --glass-edge: inset 0 0 0 1px rgba(255, 255, 255, 0.08); --glass-bar: rgba(38, 38, 38, 0.72); }
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .pt-layer { -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+  .pt-drawer, .pt-modal { background: var(--glass); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); }
+  .pt-drawer { box-shadow: var(--glass-edge), var(--drawer-shadow); }
+  .pt-modal { box-shadow: var(--glass-edge), var(--modal-shadow); }
+  .pt-bulk, .pt-toast { background: var(--glass-bar); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); }
+  .pt-org-menu { background: var(--glass); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); }
+}
+
+/* ── Numbers, optically centred ──────────────────────────────────────────────────
+   The fonts' line boxes leave more room under the figures than above them, so a number that is
+   centred by its box reads high (date tiles) or low (count pills). These nudge the ink itself to
+   the middle; measured on screen, each is now within half a pixel. */
+.pt-date { padding-top: 4px; box-sizing: border-box; }
+.pt-count { padding-bottom: 1px; box-sizing: border-box; }
+.pt-badge::before { transform: translateY(1px); }

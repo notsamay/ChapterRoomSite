@@ -88,7 +88,8 @@ export default function SetupSteps() {
     const delta = centreOf(li) - centreOf(ol);
     if (Math.abs(delta) < 4) return;
     moved.current = Date.now();
-    ol.scrollBy({ left: delta, behavior: "smooth" });
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    ol.scrollBy({ left: delta, behavior: reduce ? "auto" : "smooth" });
   }, [current]);
   useEffect(() => {
     const ol = strip.current;

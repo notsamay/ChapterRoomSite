@@ -641,25 +641,36 @@ html:not([data-splash="skip"]) .cr-splash ~ main .cr-hero-col { animation-delay:
 .cr-ot-tile { margin: 0; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
 .cr-ot-media { aspect-ratio: 600 / 574; overflow: hidden; border-radius: 20px; background: #ffffff; box-shadow: var(--lift-dark); transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1); }
 .cr-ot-media video, .cr-ot-media img { display: block; width: 100%; height: 100%; object-fit: cover; }
-/* Hovering a tile on a computer: the page blurs and the entire phone plays the full-screen
-   recording in the middle of the screen. The pointer passes through, so the tile under it still
-   decides what shows. */
-.cr-ot-veil { position: fixed; inset: 0; z-index: 1000; pointer-events: none; display: grid; place-items: center;
-  background: rgba(0, 0, 0, 0.42); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); animation: cr-ot-veil-in 0.32s ease both; }
-.cr-ot-veil[data-state="out"] { animation: cr-ot-veil-out 0.3s ease both; }
-.cr-ot-peek { --h: min(calc(100svh - 96px), 820px); position: relative; overflow: hidden; box-sizing: border-box; height: var(--h); padding: 8px;
-  width: calc((var(--h) - 16px) * 780 / 1688 + 16px); border-radius: calc(var(--h) * 0.068); background: #0a0a0b;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18), inset 0 0 0 2px #1d1d1f, 0 40px 100px -30px rgba(0, 0, 0, 0.8);
-  animation: cr-ot-peek-in 0.36s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
-.cr-ot-veil[data-state="out"] .cr-ot-peek { animation: cr-ot-peek-out 0.26s cubic-bezier(0.4, 0, 1, 1) both; }
-.cr-ot-peek video { display: block; width: 100%; height: 100%; object-fit: cover; background: #ffffff; border-radius: calc(var(--h) * 0.068 - 8px); }
-.cr-ot-island { position: absolute; z-index: 2; left: 50%; top: calc(var(--h) * 0.022); transform: translateX(-50%); width: calc(var(--h) * 0.145); height: calc(var(--h) * 0.043); border-radius: 999px; background: #000000; }
-/* The blur itself ramps up and back down, rather than only fading. */
-@keyframes cr-ot-veil-in { from { background: rgba(0, 0, 0, 0); -webkit-backdrop-filter: blur(0); backdrop-filter: blur(0); } }
-@keyframes cr-ot-veil-out { to { background: rgba(0, 0, 0, 0); -webkit-backdrop-filter: blur(0); backdrop-filter: blur(0); } }
-@keyframes cr-ot-peek-in { from { opacity: 0; transform: scale(0.92) translateY(18px); } }
-@keyframes cr-ot-peek-out { to { opacity: 0; transform: scale(0.94) translateY(12px); } }
-@media (prefers-reduced-motion: reduce) { .cr-ot-veil, .cr-ot-peek, .cr-ot-veil[data-state="out"], .cr-ot-veil[data-state="out"] .cr-ot-peek { animation: none; } }
+/* Hovering a tile on a computer: the entire phone lifts out of the tile, growing from the middle of
+   its picture to the full height of the grid, over the tile's column, playing the full-screen
+   recording. The other tiles ease back (dimmer, a little smaller); the rest of the page stays as it
+   is. OfficerTools.tsx measures the grid and sets the phone's size (--pw), its column (--x) and,
+   for growing in and shrinking back, its place and scale inside the tile (--ox, --oy, --os).
+   The pointer passes through, so the tile under it still decides what shows. */
+.cr-ot-grid { position: relative; }
+.cr-ot-lift { position: absolute; z-index: 3; left: 0; top: -14px; pointer-events: none; transform-origin: 0 0;
+  opacity: 0; visibility: hidden; transform: translate(var(--ox, 0), var(--oy, 0)) scale(var(--os, 0.3));
+  /* Shrinking back: quick and tucked in, fading as it lands in the tile. */
+  transition: transform 0.38s cubic-bezier(0.4, 0, 0.6, 1), opacity 0.2s ease 0.18s, visibility 0s linear 0.38s; }
+.cr-ot-lift[data-on] { opacity: 1; visibility: visible; transform: translate(var(--x, 0), 0) scale(1);
+  /* Growing out (and gliding from tile to tile): a soft overshoot-free ease-out. */
+  transition: transform 0.52s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.16s ease, visibility 0s; }
+.cr-ot-lift .cr-phone { width: calc(var(--pw) + 14px);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14), inset 0 0 0 2px #1d1d1f, 0 0 0 1px rgba(0, 0, 0, 0.5), 0 30px 60px -18px rgba(0, 0, 0, 0.7); }
+.cr-ot-lift .cr-phone-screen video { position: absolute; inset: 0; opacity: 0; transition: opacity 0.22s ease; }
+.cr-ot-lift .cr-phone-screen video[data-on] { opacity: 1; }
+.cr-ot-grid .cr-ot-tile { transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.35s ease, box-shadow 0.3s ease, background-color 0.3s ease; }
+.cr-ot-grid .cr-ot-tile > * { transition: opacity 0.25s ease; }
+.cr-ot-grid[data-peeking] .cr-ot-tile:not([data-peek]) { opacity: 0.5; transform: scale(0.97); }
+/* The hovered tile turns emerald and empties, a plinth for the phone standing on it. */
+.cr-ot-grid .cr-ot-tile[data-peek] { background-color: #123a2e; }
+.cr-ot-grid .cr-ot-tile[data-peek] > * { opacity: 0; }
+@media (prefers-reduced-motion: reduce) {
+  /* No growing or gliding (and, like everything else, no transitions): the phone simply shows over
+     the tile's column and goes again. */
+  .cr-ot-lift, .cr-ot-lift[data-on] { transform: translate(var(--x, 0), 0); }
+  .cr-ot-grid[data-peeking] .cr-ot-tile:not([data-peek]) { transform: none; }
+}
 .cr-ot-tile figcaption { display: flex; flex-direction: column; gap: 4px; }
 .cr-ot-tile b { font-family: var(--display); font-weight: 900; font-size: clamp(19px, 1.6vw, 22px); line-height: 1.2; letter-spacing: -0.01em; color: #f6f2e9; }
 .cr-ot-tile span { font-size: 15px; line-height: 1.45; color: rgba(246, 242, 233, 0.75); }
@@ -931,9 +942,10 @@ html:not([data-splash="skip"]) .cr-splash ~ main .cr-hero-col { animation-delay:
   .cr-more-head .cr-l1, .cr-more-head .cr-l2 { display: inline; }
   .cr-page .cr-ot-grid { padding: 0; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr));
     height: calc(100svh - 330px); min-height: 440px; max-height: 660px; }
-  .cr-page .cr-ot-grid .cr-ot-tile { display: flex; flex-direction: column; min-height: 0; transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.3s ease; }
+  .cr-page .cr-ot-grid .cr-ot-tile { display: flex; flex-direction: column; min-height: 0; transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.35s ease, box-shadow 0.3s ease, background-color 0.3s ease; }
   .cr-page .cr-ot-grid .cr-ot-media { flex: 1 1 auto; min-height: 0; aspect-ratio: auto; }
-  .cr-page .cr-ot-grid .cr-ot-tile:hover { transform: translateY(-4px); box-shadow: 0 0 0 2px #4e7a54; }
+  .cr-page .cr-ot-grid .cr-ot-tile:hover, .cr-page .cr-ot-grid .cr-ot-tile[data-peek] { transform: translateY(-4px); box-shadow: 0 0 0 2px #4e7a54; }
+  .cr-page .cr-ot-grid .cr-ot-tile[data-peek] { box-shadow: 0 0 0 2px #7fa884; }
   .cr-page .cr-ot-grid .cr-ot-tile:hover .cr-ot-media { transform: none; }
 }
 
@@ -1135,3 +1147,79 @@ html:not([data-splash="skip"]) .cr-splash ~ main .cr-cover-phone[data-side="r"] 
   .cr-pt-bar i { width: 7px; height: 7px; }
   .cr-pt-url { height: 16px; font-size: 9.5px; }
 }
+
+/* ── Phone polish ─────────────────────────────────────────────────────────────────
+   Phones only (everything below is inside max-width: 760px, apart from the security line, which
+   only exists for phones). Tap targets of 44px or more, body text 15px or more, tidy rows instead
+   of clipped ones, and nothing wider than the screen. */
+.cr-sec-lines { display: none; }
+@media (max-width: 760px) {
+  /* Nav: a 44px menu button; no rule above the first link. */
+  .cr-burger { width: 44px; height: 44px; }
+  .cr-site .cr-brand { min-height: 44px; }
+  .cr-nav-bar { height: 62px; }
+  .cr-site .cr-nav-menu a:first-child { border-top: 0; }
+  .cr-site .cr-nav-menu { padding-top: 4px; }
+
+  /* Hero: the phone fades out at the bottom edge instead of being cut straight across. */
+  .cr-cover .cr-hero-actions { flex-direction: column; gap: 4px; }
+  .cr-site .cr-cover .cr-link { display: inline-flex; align-items: center; min-height: 44px; padding: 0 12px; }
+  .cr-cover-phones { height: 420px; padding-top: 28px;
+    -webkit-mask-image: linear-gradient(to bottom, #000 72%, transparent 100%); mask-image: linear-gradient(to bottom, #000 72%, transparent 100%); }
+  .cr-site .cr-cover .cr-hero-lead { text-wrap: pretty; }
+
+  /* Headlines and support lines break evenly. */
+  .cr-site .cr-sub { text-wrap: pretty; }
+
+  /* Features: 15px labels on the six buttons, and room between the recording and its line. */
+  .cr-tabs-grid .cr-tab-short { font-size: 15px; }
+  .cr-tabs-grid .cr-tab { min-height: 50px; padding: 0 4px; }
+  .cr-split:has(.cr-tabs-grid) .cr-caption { margin-top: 16px; text-wrap: pretty; }
+
+  /* Roles: the two phones a little bigger, the chip notes readable. */
+  .cr-rp { --fw: calc((100vw - 84px) / 2 - 14px); }
+  .cr-hier-chips li em { font-size: 13px; }
+
+  /* Web portal: the four pages as one even row of 44px buttons, centred under the window. */
+  .cr-pt-foot { justify-content: center; }
+  .cr-pt-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; width: 100%; }
+  .cr-webportal .cr-pt-tabs button { height: 44px; padding: 0 4px; font-size: 15px; }
+  .cr-pt-actions { width: 100%; justify-content: center; }
+
+  /* Security: Off, Medium and Max as one row of short buttons (the long line used to stretch the
+     picked one off the screen and hide the other two); the picked level's line sits under the row. */
+  .cr-tabs-dark.cr-tabs-scroll { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; overflow: visible; }
+  .cr-tabs-dark.cr-tabs-scroll .cr-tab { min-width: 0; min-height: 50px; padding: 0 6px; align-items: center; justify-content: center; text-align: center; border-radius: 14px; }
+  .cr-tabs-dark.cr-tabs-scroll .cr-tab-title { font-size: 18px; }
+  .cr-tabs-dark.cr-tabs-scroll .cr-tab-line { display: none; }
+  .cr-sec-lines { display: grid; margin-top: -12px; }
+  .cr-sec-line { grid-area: 1 / 1; margin: 0; font-size: 16px; line-height: 1.5; color: var(--txt); opacity: 0; visibility: hidden; transition: opacity 0.28s ease; }
+  .cr-sec-line[data-on="true"] { opacity: 1; visibility: visible; }
+  .cr-sec-stage .cr-phone { --w: 252px !important; }
+  .cr-site .cr-sec-panel { padding: 24px 16px; }
+
+  /* Up and running: room under the strip so the phones' shadows aren't cut off. */
+  .cr-how-steps { padding-bottom: 64px; margin-bottom: -56px; scroll-padding: 0 24px; }
+
+  /* Officer tools: all six as a row you swipe, instead of four tall cards stacked (two hidden). */
+  .cr-ot-hint { display: none !important; }
+  .cr-more-page .cr-ot-grid { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding: 0 24px; gap: 12px; margin: 0 -24px; padding: 4px 24px 8px; scrollbar-width: none; overscroll-behavior-x: contain; }
+  .cr-more-page .cr-ot-grid::-webkit-scrollbar { display: none; }
+  .cr-more-page .cr-ot-grid .cr-ot-tile { display: flex; flex: 0 0 min(80%, 320px); scroll-snap-align: start; }
+  .cr-more-page .cr-ot-grid .cr-ot-tile b { font-size: 20px; }
+
+  /* Launch: one less layer of inset, so the form gets the width; 15px labels. */
+  .cr-launch-in { padding-left: 16px; padding-right: 16px; }
+  .cr-launch-gfx { --pad: 24px; padding: 32px 20px 20px; }
+  .cr-site .cr-launch-gfx .cr-cta { padding: 24px 20px; }
+  .cr-site .cr-launch-gfx .cr-cta h2 { font-size: 32px; }
+  .cr-field { font-size: 15px; }
+  .cr-launch .cr-sub { text-wrap: balance; }
+
+  /* Footer: stacked, with 44px links. */
+  .cr-site .cr-footer-in { flex-direction: column; align-items: flex-start; gap: 12px; padding: 40px 24px calc(32px + env(safe-area-inset-bottom)); }
+  .cr-footer-brand { flex-direction: column; align-items: flex-start; gap: 10px; }
+  .cr-footer nav { gap: 0 24px; }
+  .cr-site .cr-footer nav a { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; }
+}
+.cr-nowrap { white-space: nowrap; }
