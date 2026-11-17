@@ -1117,7 +1117,7 @@ html:not([data-splash="skip"]) .cr-splash ~ main .cr-cover-phone[data-side="r"] 
 .cr-pt-bar i { flex: none; width: 10px; height: 10px; border-radius: 50%; background: #dadada; }
 .cr-pt-url { flex: 0 1 46%; margin: 0 auto; transform: translateX(-20px); height: 22px; display: grid; place-items: center; border-radius: 6px; background: #ffffff; box-shadow: 0 0 0 1px #e5e5e5;
   font-size: 12px; color: #5c5c5c; white-space: nowrap; overflow: hidden; }
-.cr-pt-screen { position: relative; aspect-ratio: 1440 / 900; background: #ffffff; }
+.cr-pt-screen { position: relative; aspect-ratio: 1920 / 1247; background: #ffffff; }
 .cr-pt-screen img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 0.6s ease; }
 .cr-pt-screen img[data-on="true"] { opacity: 1; }
 .cr-pt-foot { display: flex; align-items: center; justify-content: space-between; gap: 16px 24px; flex-wrap: wrap; width: 100%; margin: 0 auto; }
@@ -1138,7 +1138,7 @@ html:not([data-splash="skip"]) .cr-splash ~ main .cr-cover-phone[data-side="r"] 
   .cr-wp-head { gap: 12px; }
   .cr-wp-head .cr-l1, .cr-wp-head .cr-l2 { display: inline; }
   /* The window as large as the screen's height allows, with the tabs and the way in under it. */
-  .cr-webportal .cr-pt-window, .cr-webportal .cr-pt-foot { width: min(100%, max(600px, calc((100svh - 410px) * 1.6))); }
+  .cr-webportal .cr-pt-window, .cr-webportal .cr-pt-foot { width: min(100%, max(600px, calc((100svh - 420px) * 1.54))); }
   .cr-webportal .cr-btn { height: 48px; padding: 0 24px; font-size: 15px; }
 }
 @media (max-width: 760px) {

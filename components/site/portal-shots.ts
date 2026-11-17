@@ -1,6 +1,6 @@
 // Captures of the officer web portal's pages in public/kit/portal (the sample org, light theme,
-// 1440 × 900 at 2x, scaled to 2000 wide). Kept out of the client component so server pages can
-// import them.
+// 1920 × 1247 so every page fits whole on the laptop's screen, scaled to 2000 wide). Kept out of
+// the client component so server pages can import them.
 export type PortalShot = { id: string; label: string; alt: string };
 
 export const PORTAL_SHOTS: Record<string, PortalShot> = {

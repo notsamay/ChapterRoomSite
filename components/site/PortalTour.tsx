@@ -4,16 +4,24 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useAutoTabs, useInView } from "./useAutoTabs";
 
 // The officer web portal in a plain browser window: real captures of its pages (the sample org,
-// light theme, 1440 × 900), stepping from one to the next while the window is on screen. Picking a
+// light theme, 1920 × 1247), stepping from one to the next while the window is on screen. Picking a
 // tab stops the stepping, as the other tabbed graphics on the site do.
 
 import type { PortalShot } from "./portal-shots";
 
-export default function PortalTour({ shots, children, step = 3800 }: { shots: PortalShot[]; children?: ReactNode; step?: number }) {
+export default function PortalTour({
+  shots,
+  children,
+  step = 3800,
+}: {
+  shots: PortalShot[];
+  children?: ReactNode;
+  step?: number;
+}) {
   const { ref, inView } = useInView<HTMLDivElement>(0.3);
   const { current, pick } = useAutoTabs(
     shots.map(() => step),
-    inView
+    inView,
   );
   const on = shots[current];
   // The first page loads with the page; the others wait until the window has been on screen once.
@@ -24,7 +32,11 @@ export default function PortalTour({ shots, children, step = 3800 }: { shots: Po
 
   return (
     <div ref={ref} className="cr-pt">
-      <div className="cr-pt-window" role="img" aria-label={`The web portal, ${on.label}. ${on.alt}`}>
+      <div
+        className="cr-pt-window"
+        role="img"
+        aria-label={`The web portal, ${on.label}. ${on.alt}`}
+      >
         <div className="cr-pt-bar" aria-hidden="true">
           <i />
           <i />
@@ -34,14 +46,28 @@ export default function PortalTour({ shots, children, step = 3800 }: { shots: Po
         <div className="cr-pt-screen">
           {shots.map((s, i) => (
             // eslint-disable-next-line @next/next/no-img-element
-            <img key={s.id} src={i === 0 || seen ? `/kit/portal/${s.id}.webp` : undefined} alt="" width={2000} height={1250} loading="lazy" data-on={i === current} />
+            <img
+              key={s.id}
+              src={i === 0 || seen ? `/kit/portal/${s.id}.webp` : undefined}
+              alt=""
+              width={2000}
+              height={1299}
+              loading="lazy"
+              data-on={i === current}
+            />
           ))}
         </div>
       </div>
       <div className="cr-pt-foot">
         <div className="cr-pt-tabs" role="tablist" aria-label="Portal pages">
           {shots.map((s, i) => (
-            <button key={s.id} type="button" role="tab" aria-selected={i === current} onClick={() => pick(i)}>
+            <button
+              key={s.id}
+              type="button"
+              role="tab"
+              aria-selected={i === current}
+              onClick={() => pick(i)}
+            >
               {s.label}
             </button>
           ))}

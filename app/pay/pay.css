@@ -1,0 +1,154 @@
+/* ── The public pages: pay for someone (/pay), buy tickets (/v), your tickets (/t) ───
+   The website's look, kept simple: the deep green ground, the logo, the headline in cream (Commissioner, like the rest of the page), and one white box, the same width in the same place on every page. On a
+   phone everything sits in the box; on a computer the details (what it's for, the order) move to
+   the left under the headline and the box holds what you do. No green text, no images,
+   gradients or texture. Spacing on an 8px scale: 8, 16, 24, 32, 48, 64. Brand colours only. */
+
+.cr-pay { position: relative; min-height: 100dvh; display: flex; flex-direction: column; background: var(--deep); color: var(--cream); }
+.cr-pay *, .cr-pay *::before, .cr-pay *::after { box-sizing: border-box; }
+
+/* One column, centred: 16px gutters on a phone. */
+.cr-pay-top, .cr-pay-in { width: 100%; max-width: 480px; margin: 0 auto; padding-left: 16px; padding-right: 16px; }
+.cr-pay-top { padding-top: 24px; }
+.cr-site .cr-pay-logo { display: inline-block; line-height: 0; }
+.cr-pay-logo img { height: 20px; width: auto; }
+.cr-pay-in { flex: 1; padding-top: 48px; padding-bottom: 48px; display: flex; flex-direction: column; gap: 32px; }
+
+/* The headline: the org, then two lines in cream. */
+.cr-pay-head { display: flex; flex-direction: column; gap: 8px; padding: 0 8px; }
+.cr-pay-org { margin: 0; font-size: 14px; font-weight: 600; color: rgba(246, 242, 233, 0.7); }
+.cr-pay-title { margin: 0; display: flex; flex-direction: column; font-weight: 700; font-size: 30px; line-height: 1.2; letter-spacing: -0.015em; color: var(--cream); overflow-wrap: break-word; }
+.cr-pay-title span + span { color: rgba(246, 242, 233, 0.6); }
+
+/* The box: the site's white card. */
+.cr-box { position: relative; padding: 24px; border-radius: 24px; background: #ffffff; color: var(--deep); box-shadow: 0 2px 6px rgba(6, 24, 17, 0.26), 0 28px 70px -18px rgba(6, 24, 17, 0.6); }
+.cr-pay-form { display: flex; flex-direction: column; }
+.cr-pay-lead { margin: 0 0 24px; font-size: 15px; line-height: 1.55; color: var(--navy); }
+
+/* The details: at the top of the box on a phone. */
+.cr-pay-sum { margin-bottom: 24px; padding-bottom: 24px; border-bottom: 1px solid rgba(18, 58, 46, 0.1); }
+.cr-pay-item { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.cr-pay-item h2 { margin: 0; font-size: 17px; font-weight: 600; line-height: 1.3; color: var(--deep); }
+.cr-pay-item p { margin: 4px 0 0; font-size: 14px; color: rgba(39, 48, 67, 0.7); }
+.cr-pay-item > span { font-size: 16px; color: var(--deep); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cr-pay-lines { margin: 16px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.cr-pay-sum > .cr-pay-lines:first-child { margin-top: 0; }
+.cr-pay-lines div { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; font-size: 15px; color: var(--navy); }
+.cr-pay-lines dt, .cr-pay-lines dd { margin: 0; }
+.cr-pay-lines dd { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cr-pay-lines .cr-pay-total { margin-top: 8px; padding-top: 16px; border-top: 1px solid rgba(18, 58, 46, 0.1); color: var(--deep); font-size: 16px; font-weight: 600; }
+.cr-pay-total dd { font-size: 18px; font-weight: 700; }
+
+.cr-pay-card, .cr-pay-sheet { color: var(--deep); }
+
+.cr-pay-skel { display: flex; flex-direction: column; gap: 16px; padding: 4px 0 8px; }
+.cr-pay-skel i { display: block; height: 16px; border-radius: 8px; background: rgba(18, 58, 46, 0.07); }
+.cr-pay-skel i:nth-child(1) { width: 55%; height: 24px; }
+.cr-pay-skel i:nth-child(2) { width: 100%; }
+.cr-pay-skel i:nth-child(3) { width: 80%; }
+
+/* Stripe's form fades in once it's ready, into space already held for it. */
+.cr-pay-stripe { min-height: 156px; opacity: 0; transition: opacity 0.3s ease; }
+.cr-pay-stripe[data-ready] { opacity: 1; }
+.cr-pay-mock { display: flex; flex-direction: column; gap: 8px; }
+.cr-pay-mock-label { display: block; font-size: 14px; font-weight: 600; color: var(--navy); }
+.cr-pay-mock-field { display: flex; align-items: center; height: 48px; padding: 0 16px; border-radius: 12px; border: 1px solid rgba(18, 58, 46, 0.18); color: rgba(39, 48, 67, 0.42); font-size: 16px; }
+.cr-pay-mock-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 8px; }
+.cr-pay-mock-row > span { display: flex; flex-direction: column; gap: 8px; }
+
+.cr-pay-email { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; }
+.cr-pay-email > span { font-size: 14px; font-weight: 600; color: var(--navy); }
+.cr-site .cr-pay-email input { height: 48px; padding: 0 16px; border-radius: 12px; border: 1px solid rgba(18, 58, 46, 0.18); background: #ffffff; color: var(--deep); font: inherit; font-size: 16px; transition: border-color 0.2s ease; }
+.cr-site .cr-pay-email input::placeholder { color: rgba(39, 48, 67, 0.42); }
+.cr-site .cr-pay-email input:focus-visible { outline: none; border-color: var(--deep); }
+
+.cr-pay-error { margin: 16px 0 0; font-size: 14.5px; font-weight: 600; color: #e0736b; }
+
+/* The site's pill button. */
+.cr-site .cr-pay-btn { display: flex; align-items: center; justify-content: center; width: 100%; height: 56px; margin-top: 24px; border: 0; border-radius: 999px; background: var(--deep); color: #ffffff; font: inherit; font-size: 16px; font-weight: 700; text-decoration: none; cursor: pointer; transition: background-color 0.2s ease, opacity 0.25s ease; }
+.cr-site .cr-pay-btn:hover:not(:disabled) { background: #0b241c; color: #ffffff; }
+.cr-pay-btn:disabled { opacity: 0.4; cursor: default; }
+.cr-pay-btn[data-busy] { opacity: 0.7; }
+
+/* Finished or blocked: a title, a line, and when it's paid, the receipt and one button. */
+.cr-pay-state { display: flex; flex-direction: column; gap: 8px; }
+.cr-pay-state h2 { margin: 0; font-weight: 700; font-size: 22px; line-height: 1.15; letter-spacing: -0.01em; color: var(--deep); }
+.cr-pay-state p { margin: 0; font-size: 15.5px; line-height: 1.55; color: var(--navy); }
+.cr-pay-receipt { margin-top: 16px; padding-top: 16px; border-top: 1px solid rgba(18, 58, 46, 0.1); }
+.cr-site .cr-pay-go { margin-top: 24px; }
+
+.cr-pay-fine { margin-top: 24px; display: flex; flex-direction: column; align-items: center; gap: 8px; font-size: 13px; color: rgba(39, 48, 67, 0.6); text-align: center; }
+.cr-pay-fine p { margin: 0; display: inline-flex; align-items: center; gap: 8px; }
+.cr-pay-fine svg { flex: none; color: rgba(39, 48, 67, 0.6); }
+.cr-pay-fine nav { display: flex; gap: 16px; }
+.cr-site .cr-pay-fine a { color: rgba(39, 48, 67, 0.6); text-decoration: none; }
+.cr-site .cr-pay-fine a:hover { color: var(--deep); }
+
+/* The folded order row (phones and tablets). */
+.cr-fold { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; margin: 0 0 24px; padding: 16px 0; border: 0; border-bottom: 1px solid rgba(18, 58, 46, 0.1); background: none; color: var(--deep); font: inherit; font-size: 15px; font-weight: 600; text-align: left; cursor: pointer; }
+.cr-fold > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cr-fold > span:last-child { flex: none; display: inline-flex; align-items: center; gap: 8px; font-variant-numeric: tabular-nums; }
+.cr-fold svg { transition: transform 0.25s ease; }
+.cr-fold[aria-expanded="true"] svg { transform: rotate(180deg); }
+
+/* Phones and tablets: a sheet, as checkouts do. The headline on the green, then white from edge
+   to edge down to the bottom of the screen; no floating box. */
+@media (max-width: 900px) {
+  .cr-pay-top { padding-left: 24px; padding-right: 24px; }
+  .cr-pay-in { padding-left: 0; padding-right: 0; padding-bottom: 0; gap: 48px; }
+  .cr-pay-head { padding: 0 24px; }
+  .cr-box { flex: 1; border-radius: 24px 24px 0 0; box-shadow: none; padding: 24px 24px calc(40px + env(safe-area-inset-bottom)); }
+  .cr-box[data-fold] { padding-top: 8px; }
+  [data-fold]:not([data-open]) > .cr-pay-sum, [data-fold]:not([data-open]) > .cr-pay-lead { display: none; }
+}
+@media (min-width: 761px) and (max-width: 900px) {
+  .cr-pay-top { max-width: 640px; padding: 32px 40px 0; }
+  .cr-pay-in { max-width: 640px; padding-top: 64px; }
+  .cr-pay-head { padding: 0 40px; }
+  .cr-pay-title { font-size: 34px; }
+  .cr-box { padding-left: 40px; padding-right: 40px; }
+}
+
+/* Computers: side by side. The headline and the details at the left, on the green; the box at
+   the right, the same width, its top level with the headline's on every page. */
+@media (min-width: 901px) {
+  .cr-pay-top, .cr-pay-in { max-width: 1040px; padding-left: 48px; padding-right: 48px; }
+  .cr-pay-top { padding-top: 40px; }
+  .cr-pay-in { display: grid; grid-template-columns: minmax(0, 1fr) 440px; grid-template-areas: "head box" "lead box" "sum box" "note box"; grid-template-rows: auto auto auto 1fr; column-gap: 96px; row-gap: 0; align-items: start; padding-top: 80px; padding-bottom: 80px; }
+  .cr-pay-head { grid-area: head; gap: 16px; padding: 0; }
+  .cr-pay-title { font-size: 40px; line-height: 1.15; }
+  .cr-box { grid-area: box; }
+
+  /* The details leave the box for the left. */
+  .cr-pay-split { display: contents; }
+  .cr-fold { display: none; }
+  .cr-pay-split > .cr-pay-card { grid-area: box; padding: 32px; border-radius: 24px; background: #ffffff; box-shadow: 0 2px 6px rgba(6, 24, 17, 0.26), 0 28px 70px -18px rgba(6, 24, 17, 0.6); }
+  .cr-pay-split > .cr-pay-lead { grid-area: lead; max-width: 420px; margin: 24px 0 0; font-size: 16px; color: rgba(246, 242, 233, 0.8); }
+  .cr-pay-split > .cr-pay-sum { grid-area: sum; max-width: 420px; margin: 48px 0 0; padding: 24px 0 0; border-bottom: 0; border-top: 1px solid rgba(246, 242, 233, 0.16); }
+  .cr-pay-split > .cr-pay-sum .cr-pay-item h2, .cr-pay-split > .cr-pay-sum .cr-pay-item > span { color: #ffffff; }
+  .cr-pay-split > .cr-pay-sum .cr-pay-item p { color: rgba(246, 242, 233, 0.6); }
+  .cr-pay-split > .cr-pay-sum .cr-pay-lines div { color: rgba(246, 242, 233, 0.8); }
+  .cr-pay-split > .cr-pay-sum .cr-pay-lines .cr-pay-total { border-top-color: rgba(246, 242, 233, 0.16); color: #ffffff; font-size: 17px; }
+  .cr-pay-split > .cr-pay-sum .cr-pay-total dd { font-size: 24px; }
+}
+
+/* Motion: opacity and transform only, so it costs the page nothing. Each step (the event,
+   checkout, done, the ticket) comes in the same way: the headline fades up, then the white
+   follows a beat later. A folded order opens with a short fade. All of it switches off with
+   Reduce Motion. */
+@keyframes cr-pay-rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+@keyframes cr-pay-sheet { from { opacity: 0; transform: translateY(32px); } to { opacity: 1; transform: none; } }
+@keyframes cr-pay-open { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+.cr-pay-head { animation: cr-pay-rise 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.cr-box, .cr-pay-split > .cr-pay-card { animation: cr-pay-sheet 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) 0.06s both; }
+.cr-pay-split > .cr-pay-lead, .cr-pay-split > .cr-pay-sum { animation: cr-pay-rise 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) 0.1s both; }
+[data-fold][data-open] > .cr-pay-sum, [data-fold][data-open] > .cr-pay-lead { animation: cr-pay-open 0.28s ease both; }
+.cr-pay-state { animation: cr-fade 0.3s ease both; }
+.cr-site .cr-pay-btn { transition: background-color 0.2s ease, opacity 0.25s ease, transform 0.15s ease; }
+.cr-site .cr-pay-btn:active:not(:disabled) { transform: scale(0.98); }
+.cr-fold:active { opacity: 0.7; }
+
+@media (prefers-reduced-motion: reduce) {
+  .cr-pay-stripe, .cr-fold svg, .cr-site .cr-pay-btn { transition: none; }
+  .cr-pay-head, .cr-box, .cr-pay-split > *, .cr-pay-state, [data-fold][data-open] > * { animation: none !important; }
+}

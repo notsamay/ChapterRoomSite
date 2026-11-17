@@ -1,0 +1,102 @@
+# Testing protocol: website and web portal
+
+This covers the marketing site (`/`, `/support`, `/privacy`, `/terms`) and the officer web portal (`/portal`).
+Follow it for every change, whether a person or an AI agent made it.
+
+## 1. The checks, in order
+
+Run all of these before you commit. Stop and fix at the first one that fails.
+
+1. **Types.** `npx tsc --noEmit -p .` Nothing should come back.
+2. **Build.** `npm run build`. It must say "Compiled successfully" with no errors.
+3. **End-to-end tests.** `npm run test:e2e`.
+   - These are Playwright tests in `e2e/`, run at three screen sizes: desktop 1440×900, laptop 1280×800 and phone (Pixel 7).
+   - The first run needs a browser: `npx playwright install chromium`.
+   - The tests build their own copy of the site into `.next-e2e` and serve it on port 3210, so they never clash with `npm run dev`.
+   - They blank the Supabase settings, so the portal runs on its sample data. They never sign in or touch the real database.
+   - `npm run test:e2e:ui` opens Playwright's window to watch or debug a test.
+4. **Look at it.** Tests catch breakage, not ugliness. Open every page you changed at these sizes:
+   - **Desktop and laptop:** 1440×900 and 1280×800.
+   - **Phones:** 390 wide and 375×667 (iPhone SE).
+   - **Portal:** check it in both Light and Dark (the switch is at the bottom of its sidebar).
+
+   For anything that moves (hovers, tabs, scrolling), watch it happen as well as checking the end state.
+
+## 2. What the tests already cover
+
+**Site (`e2e/site.spec.ts`):**
+- The home page loads with no errors and no sideways scrolling.
+- On a computer every section fits one screen.
+- The nav's Web portal button opens the portal.
+- Officer tools: hovering a tile shows the phone, and moving off hides it.
+- The web portal section steps through its pages.
+- Support, privacy and terms load.
+- The copy rules below hold on every page tested.
+
+**Portal (`e2e/portal.spec.ts`):**
+- Every page loads in Light and in Dark with no errors and no sideways scrolling.
+- No page mentions "Admin mode".
+- A voucher opens and goes back to the list.
+- A security log entry opens the captured screen, and Mark reviewed works.
+- The theme choice is remembered.
+- Phones get the computers-only note instead of the portal.
+
+## 3. Adding tests
+
+- **New features:** every new page, button that changes something, or interaction gets a test in `e2e/`.
+- **Bug fixes:** a fix gets a test that would have caught the bug.
+- **Finding elements:**
+  - Use roles and visible text (`getByRole("button", { name: "Mark reviewed" })`) before CSS classes.
+  - Use a class only when there is no text, such as a thumbnail.
+- **Shared helpers** (`e2e/helpers.ts`):
+  - `watchErrors(page)`: fails the test on any page or console error.
+  - `expectNoSideScroll(page)`: the page must not be wider than the screen.
+  - `expectCopyRules(page)`: checks the copy rules below.
+- **Skip by device, never delete:**
+  - Hover tests are computer-only: `test.skip(isMobile, …)`.
+  - Portal tests skip phones, because the portal is off on phones.
+- **Waiting:** never wait a fixed time when you can wait for something on screen instead (`await expect(x).toBeVisible()`).
+
+## 4. Testing the portal with real data (signed in)
+
+The automated tests use sample data. To check live mode by hand:
+
+1. Run `npm run dev`. It reads the real project's publishable key from `.env.local` or `.env.production`.
+2. Open `http://localhost:3000/portal` and sign in with an officer test account, never a real member's.
+3. **Read freely.** Every page, every tab and every drawer is safe to open.
+4. **Change only test data.** Anything that writes, such as Mark reviewed, roles, suspensions, attendance or excuses, goes straight to the production database through the app's own functions. Only do it in a throw-away test org.
+5. **Check the three access states:**
+   - Signed out shows the sign-in screen.
+   - Signed in without officer access shows "Can't open the portal".
+   - Signed in as an officer shows the portal.
+6. **Simulated states:** to check a state you can't easily reach (no org, a refused change), use Playwright's `page.route("**/*.supabase.co/**", …)` to return fake rows. Build with a fake `NEXT_PUBLIC_SUPABASE_URL` and plant a session under `localStorage["cr-portal-auth"]`.
+
+## 5. Rules for any change
+
+1. **Database:**
+   - Changes to the Supabase database (tables, policies, functions, storage rules) are made only by Liam.
+   - Code may call the app's existing functions; it must not need new ones without asking.
+   - Only the publishable key ever goes in the site, never the secret or service-role key.
+2. **Merge before writing:**
+   - Someone else may have edited a file since you last saw it.
+   - Read its current version and build your change on top. Never overwrite someone else's work.
+3. **Brand palette only:**
+   - Colours: emerald #123A2E, cream #F6F2E9, sage #4E7A54, light sage #7FA884, white, black, red #E0736B.
+   - The portal uses the app's neutral greys.
+   - No new colours, no gradients on top of gradients, no texture or grain.
+4. **Section backgrounds:** two neighbouring sections on the home page never share a background colour, on computers or on phones. Phones hide some sections, so check both.
+5. **Copy:**
+   - Write for every kind of student org, with no Greek-life words.
+   - Say "membership fees", never "dues".
+   - The portal never says "Admin mode".
+   - Use curly apostrophes (’) in visible text.
+6. **Approval:** don't ship visible changes nobody asked for. Show them first.
+7. **Pushing:** push only when Liam says to.
+
+## 6. Before you hand a change back
+
+- [ ] The types check, the build and `npm run test:e2e` are all clean.
+- [ ] You looked at every page you changed at desktop, laptop and phone sizes, and for the portal in Light and Dark.
+- [ ] No sideways scrolling, no console errors, and nothing cut off or overlapping.
+- [ ] Copy and colour rules hold.
+- [ ] New behaviour has a test.

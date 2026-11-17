@@ -1,0 +1,86 @@
+/* ── Guest tickets (/v/<link> to buy, /t/<token> at the door) ───────────────────
+   The same page as pay-for-someone (pay.css): the headline on the green and one white box. Only
+   what's new lives here: when and where, the ticket counter, and the hold-to-admit button. */
+
+/* When and where: two plain lines, each with a small line icon. */
+.cr-ev-facts { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
+.cr-ev-facts li { display: flex; align-items: flex-start; gap: 10px; font-size: 15px; line-height: 1.4; color: var(--navy); }
+.cr-ev-facts svg { flex: none; margin-top: 1px; color: rgba(39, 48, 67, 0.6); }
+.cr-ev-about { margin: 16px 0 0; font-size: 15px; line-height: 1.55; color: var(--navy); }
+
+/* The ticket type and how many. */
+.cr-ev-type { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.cr-ev-type > span { display: flex; flex-direction: column; gap: 2px; }
+.cr-ev-type b { font-size: 16px; font-weight: 600; color: var(--deep); }
+.cr-ev-type small { font-size: 14px; color: rgba(39, 48, 67, 0.7); }
+.cr-ev-note { margin: 16px 0 0; text-align: center; font-size: 13px; color: rgba(39, 48, 67, 0.6); }
+
+.cr-guest-qty { flex: none; display: inline-flex; align-items: center; gap: 2px; padding: 2px; border-radius: 999px; border: 1px solid rgba(18, 58, 46, 0.18); color: var(--deep); }
+.cr-guest-qty button { display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 50%; background: transparent; color: inherit; cursor: pointer; transition: background-color 0.2s ease, opacity 0.2s ease; }
+.cr-guest-qty button:hover:not(:disabled) { background: rgba(18, 58, 46, 0.07); }
+.cr-guest-qty button:disabled { opacity: 0.3; cursor: default; }
+.cr-guest-qty output { min-width: 24px; text-align: center; font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+.cr-guest-field:first-of-type { margin-top: 0; }
+.cr-guest .cr-pay-stripe { margin-top: 20px; }
+
+/* Checkout: back to the event, and the event in one line over the order. */
+.cr-site .cr-guest-back { align-self: flex-start; display: inline-flex; align-items: center; gap: 6px; padding: 0; border: 0; background: none; color: rgba(246, 242, 233, 0.7); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.cr-site .cr-guest-back:hover { color: #ffffff; }
+.cr-guest-line span { display: flex; flex-direction: column; gap: 2px; }
+.cr-guest-line b { font-size: 17px; font-weight: 600; color: var(--deep); }
+.cr-guest-line small { font-size: 14px; color: rgba(39, 48, 67, 0.7); }
+
+/* The ticket: a card with a hairline, the event, when and where, then whose it is. */
+.cr-tix-rule { margin: 24px 0; border: 0; border-top: 1px dashed rgba(18, 58, 46, 0.22); }
+.cr-tix .cr-pay-state h2 { font-size: 20px; }
+.cr-pay-state .cr-tix-prev { font-size: 14.5px; font-weight: 600; color: var(--navy); }
+.cr-tix-early { margin: 24px 0 0; padding-top: 24px; border-top: 1px solid rgba(18, 58, 46, 0.12); font-size: 15px; line-height: 1.5; color: var(--navy); }
+.cr-tix-count { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 24px; padding-top: 24px; border-top: 1px solid rgba(18, 58, 46, 0.12); font-size: 15px; font-weight: 600; color: var(--deep); }
+
+/* Hold to admit: it fills while held; letting go early empties it. */
+.cr-tix-hold { position: relative; overflow: hidden; display: block; width: 100%; height: 56px; margin-top: 24px; border: 0; border-radius: 999px; background: var(--deep); color: #ffffff; font: inherit; font-size: 16px; font-weight: 700; cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+.cr-tix-count + .cr-tix-hold { margin-top: 16px; }
+.cr-tix-hold i { position: absolute; inset: 0; background: var(--sage); transform: scaleX(0); transform-origin: left; transition: transform 0.25s ease; }
+.cr-tix-hold span { position: relative; }
+.cr-tix-hold[data-holding] i { transform: scaleX(1); transition: transform 0.9s linear; }
+.cr-tix-hint { margin: 16px 0 0; text-align: center; font-size: 13px; color: rgba(39, 48, 67, 0.6); }
+
+/* Let in: one check, centred, with who and when under it. */
+.cr-tix-in { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 0 4px; text-align: center; }
+.cr-tix-check { display: grid; place-items: center; width: 88px; height: 88px; margin-bottom: 16px; border-radius: 50%; background: var(--deep); color: var(--cream); }
+.cr-tix-in p { margin: 0; font-size: 16px; color: var(--navy); }
+.cr-tix-in .cr-tix-at { font-size: 14.5px; font-weight: 600; font-variant-numeric: tabular-nums; color: rgba(39, 48, 67, 0.7); }
+.cr-sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+/* The door rules: plain lines. */
+.cr-tix-wrap { display: flex; flex-direction: column; gap: 32px; }
+.cr-tix-about { display: flex; flex-direction: column; gap: 8px; padding: 0 8px; font-size: 14.5px; line-height: 1.5; color: rgba(246, 242, 233, 0.8); }
+.cr-tix-about p { margin: 0; max-width: 46ch; }
+.cr-tix-about .cr-tix-sample { color: rgba(246, 242, 233, 0.5); font-size: 13px; }
+
+/* Phones: the ticket and the door rules share the white sheet. */
+@media (max-width: 900px) {
+  .cr-tix-wrap { flex: 1; gap: 0; }
+  .cr-tix-wrap > .cr-box { flex: none; padding-bottom: 32px; }
+  .cr-tix-about { flex: 1; margin-top: -1px; padding: 0 24px calc(40px + env(safe-area-inset-bottom)); background: #ffffff; color: var(--navy); }
+  .cr-tix-about .cr-tix-sample { color: rgba(39, 48, 67, 0.55); }
+}
+@media (min-width: 901px) {
+  .cr-tix-wrap { display: contents; }
+  .cr-tix-about { grid-area: note; margin-top: 32px; padding: 0; max-width: 420px; font-size: 16px; }
+  /* The event's details on the green. */
+  .cr-pay-split > .cr-pay-sum .cr-ev-facts li, .cr-pay-split > .cr-pay-sum .cr-ev-about { color: rgba(246, 242, 233, 0.85); }
+  .cr-pay-split > .cr-pay-sum .cr-ev-facts svg { color: rgba(246, 242, 233, 0.6); }
+  .cr-pay-split > .cr-pay-sum .cr-ev-facts li { font-size: 16px; }
+}
+/* Let in: the check pops, the words follow. */
+@keyframes cr-tix-pop { from { opacity: 0; transform: scale(0.6); } 70% { opacity: 1; transform: scale(1.06); } to { transform: none; } }
+.cr-tix-check { animation: cr-tix-pop 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.cr-tix-in p { animation: cr-fade 0.3s ease 0.15s both; }
+.cr-tix-hold { transition: transform 0.15s ease; }
+.cr-tix-hold[data-holding] { transform: scale(0.98); }
+@media (prefers-reduced-motion: reduce) {
+  .cr-tix-hold i, .cr-tix-hold { transition: none; }
+  .cr-tix-check, .cr-tix-in p { animation: none; }
+}
