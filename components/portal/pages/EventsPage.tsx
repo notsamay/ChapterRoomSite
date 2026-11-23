@@ -2,9 +2,9 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { attendanceRate, excusesBy, fullName, scopeLabel, type AttendanceStatus, type Chapter, type OrgEvent, type Rsvp } from "../data";
+import { attendanceRate, can, canArchive, CREATE_EVENTS, excusesBy, fullName, isTop, scopeLabel, sections, type AttendanceStatus, type Chapter, type OrgEvent, type Rsvp } from "../data";
 import { usePortal } from "../store";
-import { ago, Avatar, Badge, Button, Empty, MemberLink, Modal, PageHead, SearchBox, Tabs, downloadCsv, plural, relDay, time, when } from "../ui";
+import { ago, Avatar, Badge, Button, Empty, Gate, MemberLink, Modal, PageHead, SearchBox, Tabs, downloadCsv, plural, relDay, time, when } from "../ui";
 
 // Events and attendance. Pick an event: a past one shows its attendance sheet (on time, late,
 // excused, missed), which an officer can correct after the fact; one coming up shows who's going
@@ -12,6 +12,11 @@ import { ago, Avatar, Badge, Button, Empty, MemberLink, Modal, PageHead, SearchB
 // event, each with the member's attendance and how many excuses they've sent. Live check-in stays
 // in the app. The tab, the event and the search live in the address (?tab= ?event= ?q=), so Home
 // and a member's record can link straight to "Tyler at Tuesday's meeting".
+//
+// Attendance marks need the power that takes attendance (Create events and moderate, or Create
+// events once 20261203 has run); excuses need Manage excuses and payments. Nobody marks or
+// approves their own row (the top role may mark their own attendance). Archived events (20261202)
+// show only under Archived.
 
 type Tab = "events" | "excuses";
 const MARKS: { id: AttendanceStatus; label: string }[] = [
@@ -25,11 +30,23 @@ const day = (t: number) => when(t, { weekday: "short", month: "short", day: "num
 
 export default function EventsPage() {
   const { chapter } = usePortal();
+  return (
+    <Gate allowed={sections(chapter).events} title="Events" needs="Create events, or Manage excuses and payments">
+      <EventsInner />
+    </Gate>
+  );
+}
+
+function EventsInner() {
+  const { chapter } = usePortal();
+  const excusesOk = can(chapter, "manage_events");
+  const [archivedView, setArchivedView] = useState(false);
+  const archived = chapter.events.filter((e) => e.archived);
   const router = useRouter();
   const qs = useSearchParams();
-  const tab: Tab = qs.get("tab") === "excuses" ? "excuses" : "events";
+  const tab: Tab = excusesOk && qs.get("tab") === "excuses" ? "excuses" : "events";
   const now = Date.now();
-  const sorted = [...chapter.events].sort((a, b) => a.startsAt - b.startsAt);
+  const sorted = [...chapter.events].filter((e) => !!e.archived === archivedView).sort((a, b) => a.startsAt - b.startsAt);
   const upcoming = sorted.filter((e) => e.startsAt >= now);
   const past = sorted.filter((e) => e.startsAt < now).reverse();
   const pending = chapter.events.reduce((n, e) => n + pendingIn(e), 0);
@@ -50,22 +67,24 @@ export default function EventsPage() {
     router.replace(s ? `/portal/events?${s}` : "/portal/events", { scroll: false });
   };
 
-  const event = chapter.events.find((e) => e.id === qs.get("event")) ?? past[0] ?? upcoming[0];
+  const event = sorted.find((e) => e.id === qs.get("event")) ?? past[0] ?? upcoming[0];
 
   return (
     <div className="pt-page">
       <PageHead
         title="Events"
-        sub="Pick an event to see who came or who’s going and to fix anyone’s attendance. Excuses wait for you under Excuses."
+        sub={excusesOk ? "Pick an event to see who came or who’s going and to fix anyone’s attendance. Excuses wait for you under Excuses." : "Pick an event to see who came or who’s going and to fix anyone’s attendance."}
       />
-      <Tabs
-        value={tab}
-        onChange={(t) => go({ tab: t, event: t === "excuses" ? null : undefined })}
-        items={[
-          { id: "events", label: "Events" },
-          { id: "excuses", label: "Excuses", count: pending },
-        ]}
-      />
+      {excusesOk && (
+        <Tabs
+          value={tab}
+          onChange={(t) => go({ tab: t, event: t === "excuses" ? null : undefined })}
+          items={[
+            { id: "events", label: "Events" },
+            { id: "excuses", label: "Excuses", count: pending },
+          ]}
+        />
+      )}
       {tab === "events" ? (
         <div className="pt-two">
           <nav className="pt-card pt-ev-list" aria-label="Events">
@@ -79,9 +98,14 @@ export default function EventsPage() {
             {past.map((e) => (
               <EventRow key={e.id} e={e} on={e.id === event?.id} onClick={() => go({ event: e.id })} />
             ))}
+            {(archived.length > 0 || archivedView) && (
+              <button type="button" className="pt-add pt-ev-archived" aria-pressed={archivedView} onClick={() => setArchivedView((v) => !v)}>
+                {archivedView ? "Back to current events" : `Archived (${archived.length})`}
+              </button>
+            )}
           </nav>
           {event ? (
-            <Sheet e={event} q={q} setQ={setQ} onExcuses={() => go({ tab: "excuses", event: event.id })} />
+            <Sheet e={event} q={q} setQ={setQ} onExcuses={excusesOk ? () => go({ tab: "excuses", event: event.id }) : null} />
           ) : (
             <Empty>No events yet. Make one in the app and its attendance shows here.</Empty>
           )}
@@ -118,9 +142,13 @@ function EventRow({ e, on, onClick }: { e: OrgEvent; on: boolean; onClick: () =>
 
 type Filter = "all" | AttendanceStatus | "going" | "not_going" | "none" | "waiting";
 
-function Sheet({ e, q, setQ, onExcuses }: { e: OrgEvent; q: string; setQ: (v: string) => void; onExcuses: () => void }) {
+function Sheet({ e, q, setQ, onExcuses }: { e: OrgEvent; q: string; setQ: (v: string) => void; onExcuses: (() => void) | null }) {
   const p = usePortal();
   const c = p.chapter;
+  // set_attendance_status: the attendance power, and never on yourself unless you hold the top role.
+  const canMark = can(c, CREATE_EVENTS);
+  const iAmTop = isTop(c, c.members.find((m) => m.id === c.meId)?.roleId);
+  const markable = (memberId: string) => canMark && (memberId !== c.meId || iAmTop);
   const past = e.startsAt < Date.now();
   const [filter, setFilter] = useState<Filter>("all");
   const member = (id: string) => c.members.find((m) => m.id === id);
@@ -178,9 +206,14 @@ function Sheet({ e, q, setQ, onExcuses }: { e: OrgEvent; q: string; setQ: (v: st
           </p>
         </div>
         <div className="pt-head-actions">
-          {waiting > 0 && (
+          {waiting > 0 && onExcuses && (
             <Button kind="primary" onClick={onExcuses}>
               Review {plural(waiting, "excuse")}
+            </Button>
+          )}
+          {canArchive(c, e.createdBy, false) && (
+            <Button kind="ghost" onClick={() => p.archiveEvent(e.id, !e.archived)}>
+              {e.archived ? "Unarchive" : "Archive"}
             </Button>
           )}
           <Button icon="download" onClick={exportCsv}>
@@ -230,7 +263,13 @@ function Sheet({ e, q, setQ, onExcuses }: { e: OrgEvent; q: string; setQ: (v: st
                   </span>
                 </td>
                 <td>
-                  {past ? (
+                  {past && !markable(r.memberId) ? (
+                    r.attendance ? (
+                      <Badge tone={r.attendance === "present" ? "good" : r.attendance === "late" ? "warn" : r.attendance === "absent" ? "bad" : "neutral"}>{MARKS.find((x) => x.id === r.attendance)?.label}</Badge>
+                    ) : (
+                      <span className="pt-muted">Not marked</span>
+                    )
+                  ) : past ? (
                     <span className="pt-seg" role="radiogroup" aria-label={`Attendance for ${fullName(m!)}`}>
                       {MARKS.map((mk) => (
                         <button
@@ -331,7 +370,9 @@ function Excuses({ only, onShowAll }: { only: string | null; onShowAll: () => vo
   const count = (s: typeof show) => c.events.filter((e) => !only || e.id === only).reduce((n, e) => n + e.rsvps.filter((r) => r.excuse?.status === s).length, 0);
   const onlyEvent = only ? c.events.find((e) => e.id === only) : null;
   const bulkEvent = bulk ? c.events.find((e) => e.id === bulk) : null;
-  const bulkIds = bulkEvent ? bulkEvent.rsvps.filter((r) => r.excuse?.status === "pending").map((r) => r.memberId) : [];
+  // Never your own: the server refuses self-approval (20261202), so the portal doesn't offer it.
+  const bulkIds = bulkEvent ? bulkEvent.rsvps.filter((r) => r.excuse?.status === "pending" && r.memberId !== c.meId).map((r) => r.memberId) : [];
+  const othersWaiting = (e: OrgEvent) => e.rsvps.filter((r) => r.excuse?.status === "pending" && r.memberId !== c.meId).length;
 
   return (
     <>
@@ -360,9 +401,9 @@ function Excuses({ only, onShowAll }: { only: string | null; onShowAll: () => vo
                 {e.title} <span className="pt-muted">· {day(e.startsAt)} ({relDay(e.startsAt)})</span>
               </h2>
               <span className="pt-muted">{plural(items.length, show === "pending" ? "excuse waiting" : show === "approved" ? "approved" : "denied", show === "pending" ? "excuses waiting" : undefined)}</span>
-              {show === "pending" && items.length > 1 && (
+              {show === "pending" && othersWaiting(e) > 1 && (
                 <Button kind="plain" icon="check" onClick={() => setBulk(e.id)}>
-                  Approve all {items.length}
+                  Approve all {othersWaiting(e)}
                 </Button>
               )}
             </header>
@@ -382,7 +423,8 @@ function Excuses({ only, onShowAll }: { only: string | null; onShowAll: () => vo
                     </p>
                     {r.excuse!.reviewNote && <p className="pt-muted">Note: {r.excuse!.reviewNote}</p>}
                   </div>
-                  {show === "pending" && (
+                  {show === "pending" && r.memberId === c.meId && <span className="pt-muted pt-excuse-actions">Your own: another officer decides</span>}
+                  {show === "pending" && r.memberId !== c.meId && (
                     <div className="pt-excuse-actions">
                       <Button
                         kind="ghost"

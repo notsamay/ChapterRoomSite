@@ -2,15 +2,21 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { feeFor, fullName, money, owesFee, type Chapter, type Fee, type Payment } from "../data";
+import { can, canArchive, excusedFrom, feeFor, fullName, money, owesFee, sections, type Chapter, type Fee, type Payment } from "../data";
 import { usePortal } from "../store";
-import { ago, Avatar, Badge, Button, Empty, Icon, MemberLink, Modal, PageHead, SearchBox, downloadCsv, plural, relDay, when } from "../ui";
+import { ago, Avatar, Badge, Button, Empty, Gate, Icon, MemberLink, Modal, PageHead, SearchBox, downloadCsv, plural, relDay, when } from "../ui";
 
 // Vouchers, as the app calls everything members pay for: membership fees (each with its own rate
 // and who pays it, so new members can pay a different amount), tickets and merch. The page lists
 // every voucher; click one for who has paid, a cash payment, or a reminder to whoever hasn't (with
 // when the last reminder went out, so no one gets nudged twice in a day). Payouts to the org's bank
 // sit under the list.
+//
+// Who owes a voucher follows the app (ticket_service.dart): a required voucher is owed by its
+// voucher_assignees still marked owed (excused ones show as excused); a guests-only voucher by no
+// member; anything else is bought by whoever wants it. A bank payment still clearing shows as
+// Processing, never as unpaid. The page needs Manage excuses and payments; payouts need Admin.
+// Reminders go through voucher_remind; cash and new vouchers stay in the app.
 
 type Show = "all" | "unpaid" | "overdue" | "paid";
 type Kind = "all" | Fee["type"];
@@ -50,8 +56,29 @@ function totals(c: Chapter, f: Fee) {
 }
 
 export default function VouchersPage() {
+  const { chapter } = usePortal();
+  return (
+    <Gate allowed={sections(chapter).vouchers} title="Vouchers" needs="Manage excuses and payments">
+      <VouchersInner />
+    </Gate>
+  );
+}
+
+/** The last reminder a voucher's list got: from voucher_assignees.last_reminded_at, or the sample's log. */
+function lastReminder(f: Fee): { at: number; count: number; by?: string } | null {
+  const times = (f.assignees ?? []).map((a) => a.remindedAt ?? 0).filter(Boolean);
+  if (times.length) {
+    const at = Math.max(...times);
+    return { at, count: (f.assignees ?? []).filter((a) => a.remindedAt && at - a.remindedAt < 60_000).length };
+  }
+  const r = f.reminders?.[0];
+  return r ? { at: r.at, count: r.memberIds.length, by: r.by } : null;
+}
+
+function VouchersInner() {
   const p = usePortal();
   const c = p.chapter;
+  const [archivedView, setArchivedView] = useState(false);
   // The open voucher lives in the address (?v=<id>), so Back and the sidebar both return to the list.
   const router = useRouter();
   const open = useSearchParams().get("v");
@@ -86,7 +113,9 @@ export default function VouchersPage() {
       collected += s.paid;
       if (s.status === "overdue") overdueMembers.add(m.id);
     }
-  const rows = c.fees.filter((f) => kind === "all" || f.type === kind);
+  const current = c.fees.filter((f) => !!f.archived === archivedView);
+  const archivedCount = c.fees.filter((f) => f.archived).length;
+  const rows = current.filter((f) => kind === "all" || f.type === kind);
 
   const ledger = () =>
     downloadCsv(`${c.name} ledger.csv`, [
@@ -164,10 +193,15 @@ export default function VouchersPage() {
           {(["all", "membership", "ticket", "merch"] as const).map((k) => (
             <button key={k} type="button" role="radio" aria-checked={kind === k} onClick={() => setKind(k)}>
               {k === "all" ? "All" : k === "membership" ? "Membership fees" : k === "ticket" ? "Tickets" : "Merch"}{" "}
-              <span className="pt-muted">{k === "all" ? c.fees.length : c.fees.filter((f) => f.type === k).length}</span>
+              <span className="pt-muted">{k === "all" ? current.length : current.filter((f) => f.type === k).length}</span>
             </button>
           ))}
         </span>
+        {(archivedCount > 0 || archivedView) && (
+          <Button kind="ghost" onClick={() => setArchivedView((v) => !v)}>
+            {archivedView ? "Back to current vouchers" : `Archived (${archivedCount})`}
+          </Button>
+        )}
       </div>
 
       <div className="pt-table-wrap">
@@ -203,7 +237,7 @@ export default function VouchersPage() {
                     </span>
                   </td>
                   <td>{money(f.cents)}</td>
-                  <td className="pt-hide-s pt-wrap">{audienceLabel(c, f.audienceRoles)}</td>
+                  <td className="pt-hide-s pt-wrap">{f.soldTo === "guests" ? "Guests only" : f.membership ? plural(owesFee(c, f).length, "member owes", "members owe") : audienceLabel(c, f.audienceRoles)}</td>
                   <td className="pt-hide-s">
                     {when(f.dueAt, { month: "short", day: "numeric" })}
                     <small className="pt-cell-sub">{relDay(f.dueAt)}</small>
@@ -233,7 +267,7 @@ export default function VouchersPage() {
         {rows.length === 0 && <Empty>{c.fees.length ? "No vouchers of this kind." : "No vouchers yet. Make one for a membership fee, a ticket or merch, and members pay for it in the app."}</Empty>}
       </div>
 
-      {c.payouts && ((payouts) => (
+      {sections(c).fees && c.payouts && ((payouts) => (
       <section className="pt-card">
         <h2 className="pt-card-title">Payouts</h2>
         <div className="pt-payout-top">
@@ -273,11 +307,16 @@ function Detail({ fee, show, setShow, onBack }: { fee: Fee; show: Show; setShow:
   const p = usePortal();
   const c = p.chapter;
   const people = owesFee(c, fee);
+  const excused = excusedFrom(c, fee);
   const t = totals(c, fee);
   const [cash, setCash] = useState<{ m: string; amount: string } | null>(null);
   const [q, setQ] = useState("");
   const [asking, setAsking] = useState(false);
-  const last = fee.reminders?.[0];
+  const last = lastReminder(fee);
+  // voucher_remind: Manage excuses and payments, and only a required voucher has a list to remind.
+  const canRemind = can(c, "manage_events") && fee.membership;
+  const planOf = (id: string) => fee.plans?.find((x) => x.memberId === id)?.status;
+  const PLAN = { pending: "Payment plan waiting", approved: "On a payment plan", denied: "Payment plan denied" } as const;
 
   const exportCsv = () =>
     downloadCsv(`${fee.title}.csv`, [
@@ -286,9 +325,11 @@ function Detail({ fee, show, setShow, onBack }: { fee: Fee; show: Show; setShow:
         const s = feeFor(fee, m.id);
         return [fullName(m), (s.paid / 100).toFixed(2), (s.left / 100).toFixed(2), people.length ? s.status : "bought"];
       }),
+      ...excused.map((m) => [fullName(m), "0.00", "0.00", "excused"]),
     ]);
 
-  const inShow = (st: ReturnType<typeof feeFor>["status"], sh: Show) => sh === "all" || (sh === "paid" ? st === "paid" : sh === "overdue" ? st === "overdue" : st !== "paid");
+  const owing = (st: ReturnType<typeof feeFor>["status"]) => st !== "paid" && st !== "processing";
+  const inShow = (st: ReturnType<typeof feeFor>["status"], sh: Show) => sh === "all" || (sh === "paid" ? st === "paid" : sh === "overdue" ? st === "overdue" : owing(st));
   const needle = q.trim().toLowerCase();
   const rows = people
     .map((m) => ({ m, s: feeFor(fee, m.id) }))
@@ -299,12 +340,16 @@ function Detail({ fee, show, setShow, onBack }: { fee: Fee; show: Show; setShow:
   for (const m of people) {
     const st = feeFor(fee, m.id).status;
     if (st === "paid") counts.paid += 1;
-    else counts.unpaid += 1;
+    else if (owing(st)) counts.unpaid += 1;
     if (st === "overdue") counts.overdue += 1;
   }
   // Remind follows the filter: "Overdue" reminds the overdue, anything else everyone not paid.
-  const target = people.filter((m) => { const st = feeFor(fee, m.id).status; return show === "overdue" ? st === "overdue" : st !== "paid"; }).map((m) => m.id);
-  const stillOwing = last ? last.memberIds.filter((id) => target.includes(id)).length : 0;
+  const target = people.filter((m) => { const st = feeFor(fee, m.id).status; return show === "overdue" ? st === "overdue" : owing(st); }).map((m) => m.id);
+  const remindedSoon = (id: string) => {
+    const at = fee.assignees?.find((a) => a.memberId === id)?.remindedAt ?? fee.reminders?.find((r) => r.memberIds.includes(id))?.at;
+    return at ?? null;
+  };
+  const stillOwing = target.filter((id) => remindedSoon(id)).length;
   const buyers = c.members
     .map((m) => ({ m, paid: fee.payments.filter((x) => x.memberId === m.id).reduce((s, x) => s + x.cents, 0) }))
     .filter((x) => x.paid > 0);
@@ -318,12 +363,15 @@ function Detail({ fee, show, setShow, onBack }: { fee: Fee; show: Show; setShow:
         title={fee.title}
         sub={
           <>
-            {KIND[fee.type]} · {money(fee.cents)} · {audienceLabel(c, fee.audienceRoles)} · {fee.membership ? "due" : "sales close"} {when(fee.dueAt, { weekday: "short", month: "long", day: "numeric" })} ({relDay(fee.dueAt)})
+            {KIND[fee.type]} · {money(fee.cents)} · {fee.soldTo === "guests" ? "Guests only" : fee.membership ? `${plural(people.length, "member owes", "members owe")} it` : audienceLabel(c, fee.audienceRoles)} ·{" "}
+            {fee.membership ? "due" : "sales close"} {when(fee.dueAt, { weekday: "short", month: "long", day: "numeric" })} ({relDay(fee.dueAt)})
             {fee.plan > 1 ? ` · up to ${fee.plan} payments` : ""}
+            {fee.archived ? " · Archived" : ""}
             {last && (
               <>
                 <br />
-                Last reminder {ago(last.at)} from {last.by}, to {plural(last.memberIds.length, "member")}
+                Last reminder {ago(last.at)}
+                {last.by ? ` from ${last.by}` : ""}, to {plural(last.count, "member")}
               </>
             )}
           </>
@@ -332,7 +380,12 @@ function Detail({ fee, show, setShow, onBack }: { fee: Fee; show: Show; setShow:
         <Button icon="download" onClick={exportCsv}>
           Export
         </Button>
-        {people.length > 0 && show !== "paid" && (
+        {canArchive(c, fee.createdBy, fee.type !== "ticket") && (
+          <Button kind="ghost" onClick={() => p.archiveEvent(fee.id, !fee.archived)}>
+            {fee.archived ? "Unarchive" : "Archive"}
+          </Button>
+        )}
+        {canRemind && people.length > 0 && show !== "paid" && (
           <Button kind="primary" icon="bell" disabled={!target.length} onClick={() => setAsking(true)}>
             Remind {target.length} {show === "overdue" ? "overdue" : "not paid"}
           </Button>
@@ -362,7 +415,7 @@ function Detail({ fee, show, setShow, onBack }: { fee: Fee; show: Show; setShow:
         )}
       </section>
 
-      {people.length ? (
+      {people.length || excused.length ? (
         <>
           <div className="pt-toolbar">
             <SearchBox value={q} onChange={setQ} placeholder="Find a member" label="Find a member" />
@@ -386,55 +439,88 @@ function Detail({ fee, show, setShow, onBack }: { fee: Fee; show: Show; setShow:
               </thead>
               <tbody>
                 {rows.map(({ m, s }) => {
-                  const nudged = s.status !== "paid" ? fee.reminders?.find((r) => r.memberIds.includes(m.id)) : undefined;
+                  const nudged = owing(s.status) ? remindedSoon(m.id) : null;
+                  const plan = planOf(m.id);
                   return (
-                  <tr key={m.id}>
-                    <td>
-                      <span className="pt-person">
-                        <Avatar name={fullName(m)} size={34} />
-                        <MemberLink id={m.id}>
-                          <b>{fullName(m)}</b>
-                        </MemberLink>
-                      </span>
-                    </td>
-                    <td>
-                      {money(s.paid)} <span className="pt-muted">of {money(fee.cents)}</span>
-                      {s.paid > 0 && <small className="pt-cell-sub">{lastPaid(fee, m.id)}</small>}
-                    </td>
-                    <td>
-                      {s.status === "paid" ? (
-                        <Badge tone="good">Paid</Badge>
-                      ) : s.status === "overdue" ? (
-                        <Badge tone="bad">{money(s.left)} overdue</Badge>
-                      ) : s.status === "partial" ? (
-                        <Badge tone="warn">{money(s.left)} left on plan</Badge>
-                      ) : (
-                        <Badge>Not paid</Badge>
-                      )}
-                      {nudged && <small className="pt-cell-sub">Reminded {ago(nudged.at)}</small>}
-                    </td>
-                    <td className="pt-right pt-row-actions">
-                      {s.status !== "paid" && (
-                        <>
-                          <Button kind="ghost" icon="bell" onClick={() => p.remind(fee.id, [m.id])} title={`Remind ${m.first}`}>
-                            <span className="pt-hide-s">Remind</span>
-                          </Button>
-                          <Button kind="ghost" icon="cash" onClick={() => setCash({ m: m.id, amount: (s.left / 100).toFixed(2) })} title="Record a cash payment">
-                            <span className="pt-hide-s">Cash</span>
-                          </Button>
-                        </>
-                      )}
-                    </td>
-                  </tr>
+                    <tr key={m.id}>
+                      <td>
+                        <span className="pt-person">
+                          <Avatar name={fullName(m)} size={34} />
+                          <MemberLink id={m.id}>
+                            <b>{fullName(m)}</b>
+                          </MemberLink>
+                        </span>
+                      </td>
+                      <td>
+                        {money(s.paid)} <span className="pt-muted">of {money(fee.cents)}</span>
+                        {s.paid > 0 && <small className="pt-cell-sub">{lastPaid(fee, m.id)}</small>}
+                      </td>
+                      <td>
+                        {s.status === "paid" ? (
+                          <Badge tone="good">Paid</Badge>
+                        ) : s.status === "processing" ? (
+                          <Badge>Processing</Badge>
+                        ) : s.status === "overdue" ? (
+                          <Badge tone="bad">{money(s.left)} overdue</Badge>
+                        ) : s.status === "partial" ? (
+                          <Badge tone="warn">{money(s.left)} left on plan</Badge>
+                        ) : (
+                          <Badge>Not paid</Badge>
+                        )}
+                        {s.status === "processing" && <small className="pt-cell-sub">Bank payment clearing</small>}
+                        {plan && s.status !== "paid" && <small className="pt-cell-sub">{PLAN[plan]}</small>}
+                        {nudged && <small className="pt-cell-sub">Reminded {ago(nudged)}</small>}
+                      </td>
+                      <td className="pt-right pt-row-actions">
+                        {owing(s.status) && (
+                          <>
+                            {canRemind && (
+                              <Button kind="ghost" icon="bell" onClick={() => p.remind(fee.id, [m.id])} title={`Remind ${m.first}`}>
+                                <span className="pt-hide-s">Remind</span>
+                              </Button>
+                            )}
+                            {!p.live && (
+                              <Button kind="ghost" icon="cash" onClick={() => setCash({ m: m.id, amount: (s.left / 100).toFixed(2) })} title="Record a cash payment">
+                                <span className="pt-hide-s">Cash</span>
+                              </Button>
+                            )}
+                          </>
+                        )}
+                      </td>
+                    </tr>
                   );
                 })}
+                {show === "all" &&
+                  excused
+                    .filter((m) => !needle || fullName(m).toLowerCase().includes(needle))
+                    .map((m) => (
+                      <tr key={m.id}>
+                        <td>
+                          <span className="pt-person">
+                            <Avatar name={fullName(m)} size={34} />
+                            <MemberLink id={m.id}>
+                              <b>{fullName(m)}</b>
+                            </MemberLink>
+                          </span>
+                        </td>
+                        <td className="pt-muted">—</td>
+                        <td>
+                          <Badge>Excused</Badge>
+                        </td>
+                        <td />
+                      </tr>
+                    ))}
               </tbody>
             </table>
-            {rows.length === 0 && <Empty>{needle ? `No one called “${q.trim()}” owes this.` : show === "overdue" ? "No one is overdue on this." : show === "unpaid" ? "Everyone has paid this in full." : "No one here."}</Empty>}
+            {rows.length === 0 && (show !== "all" || !excused.length) && (
+              <Empty>{needle ? `No one called “${q.trim()}” owes this.` : show === "overdue" ? "No one is overdue on this." : show === "unpaid" ? "Everyone has paid this in full." : "No one here."}</Empty>
+            )}
           </div>
+          {p.live && <p className="pt-muted pt-lead">Cash payments are recorded in the app.</p>}
         </>
       ) : (
         <div className="pt-table-wrap">
+          {fee.soldTo === "guests" && <p className="pt-muted pt-lead">Sold to guests only, so no member owes it. Guest orders are in the app.</p>}
           <table className="pt-table">
             <thead>
               <tr>
@@ -460,7 +546,7 @@ function Detail({ fee, show, setShow, onBack }: { fee: Fee; show: Show; setShow:
               ))}
             </tbody>
           </table>
-          {buyers.length === 0 && <Empty>No one has bought this yet.</Empty>}
+          {buyers.length === 0 && <Empty>No member has bought this yet.</Empty>}
         </div>
       )}
 
@@ -477,7 +563,8 @@ function Detail({ fee, show, setShow, onBack }: { fee: Fee; show: Show; setShow:
               kind="primary"
               icon="bell"
               onClick={() => {
-                p.remind(fee.id, target);
+                // Everyone who owes: one call with no member. Just the overdue: one call each.
+                p.remind(fee.id, show === "overdue" ? target : p.live ? null : target);
                 setAsking(false);
               }}
             >
@@ -486,12 +573,8 @@ function Detail({ fee, show, setShow, onBack }: { fee: Fee; show: Show; setShow:
           </>
         }
       >
-        <p>Each gets a push notification about {fee.title} that opens it in the app, where they can pay what’s left.</p>
-        {last && stillOwing > 0 && (
-          <div className="pt-note">
-            {last.by} reminded {plural(stillOwing, "of them", "of them")} {ago(last.at)}.
-          </div>
-        )}
+        <p>Each gets a push notification about {fee.title} that opens it in the app, where they can pay what’s left. Anyone reminded in the last day, or on an approved payment plan, is skipped.</p>
+        {stillOwing > 0 && <div className="pt-note">{plural(stillOwing, "of them was", "of them were")} reminded before.</div>}
         <p className="pt-names">
           {target
             .map((id) => {

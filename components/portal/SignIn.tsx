@@ -3,8 +3,8 @@
 import { useState, type FormEvent } from "react";
 import { supabase } from "@/lib/supabase";
 
-// Officers sign in with the same email and password they use in the app. The portal then reads
-// their own org; what they can see and change is what their role allows in the app.
+// Members sign in with the same email and password they use in the app. The portal then reads
+// their own org; what they can see and change is what their role's powers allow in the app.
 
 function Frame({ title, line, children }: { title: string; line: string; children?: React.ReactNode }) {
   return (
@@ -70,9 +70,9 @@ export function SignIn() {
   );
 }
 
-export function AccessNote({ message, onSignOut }: { message: string; onSignOut: () => void }) {
+export function AccessNote({ title = "Can’t open the portal", message, onSignOut }: { title?: string; message: string; onSignOut: () => void }) {
   return (
-    <Frame title="Can’t open the portal" line={message}>
+    <Frame title={title} line={message}>
       <button type="button" className="pt-btn" data-kind="plain" onClick={onSignOut}>
         Sign out
       </button>

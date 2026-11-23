@@ -1,5 +1,5 @@
 /* ── Guest tickets (/v/<link> to buy, /t/<token> at the door) ───────────────────
-   The same page as pay-for-someone (pay.css): the headline on the green and one white box. Only
+   The same page as pay-for-someone (pay.css): the headline and the content on white. Only
    what's new lives here: when and where, the ticket counter, and the hold-to-admit button. */
 
 /* When and where: two plain lines, each with a small line icon. */
@@ -21,6 +21,13 @@
 .cr-guest-qty button:disabled { opacity: 0.3; cursor: default; }
 .cr-guest-qty output { min-width: 24px; text-align: center; font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
 
+/* A voucher with choices (a size, a tier): one row of pills over the counter. */
+.cr-guest-opts { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 20px; }
+.cr-site .cr-guest-opts button { min-height: 40px; padding: 0 16px; border-radius: 999px; border: 1px solid rgba(18, 58, 46, 0.18); background: #ffffff; color: var(--deep); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease; }
+.cr-site .cr-guest-opts button:hover { border-color: var(--deep); }
+.cr-site .cr-guest-opts button[data-on] { background: var(--deep); border-color: var(--deep); color: #ffffff; }
+.cr-ev-type + .cr-pay-error { margin-top: 16px; text-align: center; }
+
 .cr-guest-field:first-of-type { margin-top: 0; }
 .cr-guest .cr-pay-stripe { margin-top: 20px; }
 
@@ -35,7 +42,6 @@
 .cr-tix-rule { margin: 24px 0; border: 0; border-top: 1px dashed rgba(18, 58, 46, 0.22); }
 .cr-tix .cr-pay-state h2 { font-size: 20px; }
 .cr-pay-state .cr-tix-prev { font-size: 14.5px; font-weight: 600; color: var(--navy); }
-.cr-tix-early { margin: 24px 0 0; padding-top: 24px; border-top: 1px solid rgba(18, 58, 46, 0.12); font-size: 15px; line-height: 1.5; color: var(--navy); }
 .cr-tix-count { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 24px; padding-top: 24px; border-top: 1px solid rgba(18, 58, 46, 0.12); font-size: 15px; font-weight: 600; color: var(--deep); }
 
 /* Hold to admit: it fills while held; letting go early empties it. */
@@ -45,6 +51,7 @@
 .cr-tix-hold span { position: relative; }
 .cr-tix-hold[data-holding] i { transform: scaleX(1); transition: transform 0.9s linear; }
 .cr-tix-hint { margin: 16px 0 0; text-align: center; font-size: 13px; color: rgba(39, 48, 67, 0.6); }
+.cr-tix-hint.cr-tix-problem { font-size: 14.5px; font-weight: 600; color: #e0736b; }
 
 /* Let in: one check, centred, with who and when under it. */
 .cr-tix-in { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 0 4px; text-align: center; }
@@ -83,4 +90,19 @@
 @media (prefers-reduced-motion: reduce) {
   .cr-tix-hold i, .cr-tix-hold { transition: none; }
   .cr-tix-check, .cr-tix-in p { animation: none; }
+}
+
+/* ── White pages (Nov 22): see pay.css. ───────────────────────────────────────── */
+.cr-site .cr-guest-back { color: rgba(39, 48, 67, 0.7); }
+.cr-site .cr-guest-back:hover { color: var(--deep); }
+.cr-guest-qty { border: 0; background: rgba(18, 58, 46, 0.06); }
+.cr-tix-about { color: var(--navy); }
+.cr-tix-about .cr-tix-sample { color: rgba(39, 48, 67, 0.55); }
+@media (max-width: 900px) {
+  .cr-tix-wrap > .cr-box { padding-bottom: 24px; }
+  .cr-tix-about { flex: 1; margin: 0 24px; padding: 24px 0 calc(40px + env(safe-area-inset-bottom)); border-top: 1px solid rgba(18, 58, 46, 0.12); background: #ffffff; }
+}
+@media (min-width: 901px) {
+  .cr-pay-split > .cr-pay-sum .cr-ev-facts li, .cr-pay-split > .cr-pay-sum .cr-ev-about { color: var(--navy); }
+  .cr-pay-split > .cr-pay-sum .cr-ev-facts svg { color: rgba(39, 48, 67, 0.6); }
 }

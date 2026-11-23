@@ -8,12 +8,14 @@
 <title>Your tickets for {{event_title}}</title>
 <!--
   The email a guest gets after buying tickets on a guest link (/v/<link>). Sent once, when Stripe
-  confirms the payment, from tickets@joinchapterroom.com with Reply-To set to the org's contact.
+  confirms the payment, from outreach@joinchapterroom.com. This file is the design preview
+  (/emails/guest-tickets); the copy that is actually sent lives in the app repo's guest-sales
+  function (supabase/functions/guest-sales/index.ts), so change both together.
   Tables and inline styles so it holds up in Gmail, Outlook and Apple Mail. Brand colours only.
 
-  The button is the private ticket link (/t/<token>). It is the only copy of the token: the server
-  keeps just its hash, so this email is how the guest gets back in. "Resend my tickets" on the site
-  mails it again (rate-limited) and never shows it on screen.
+  The button is the private ticket link (/t/<token>). The server keeps only the link's hash, so
+  this email and the page the guest lands on after paying are the two ways back in. There is no
+  Reply-To: an officer's own address is never put on an email to the public.
 
   Placeholders: {{site}} {{org}} {{event_title}} {{event_when}} {{event_where}} {{buyer_name}}
   {{quantity_line}} {{tickets_url}} {{line_label}} {{line_amount}} {{fees}} {{total}} {{card}}
@@ -97,7 +99,7 @@
         <!-- Who to ask. -->
         <tr>
           <td class="pad" style="padding:32px 40px 36px;">
-            <p style="margin:0; font-size:14.5px; line-height:1.55; color:#273043;">Questions about the event or a refund? Reply to this email to reach {{org}}.</p>
+            <p style="margin:0; font-size:14.5px; line-height:1.55; color:#273043;">Questions about the event or a refund? Get in touch with {{org}}. They run the event and handle refunds.</p>
           </td>
         </tr>
       </table>

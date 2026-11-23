@@ -104,9 +104,9 @@ test.describe("guest tickets", () => {
     await expect(page.getByRole("button", { name: /Hold to admit/ })).toHaveCount(0);
   });
 
-  test("before the day there is no button", async ({ page }) => {
-    await page.goto("/t/abc?sample=early");
-    await expect(page.getByText(/Check-in opens/)).toBeVisible();
+  test("an order that isn’t paid yet has no button", async ({ page }) => {
+    await page.goto("/t/abc?sample=pending");
+    await expect(page.getByRole("heading", { name: "Waiting for your payment" })).toBeVisible();
     await expect(page.getByRole("button", { name: /Hold to admit/ })).toHaveCount(0);
   });
 

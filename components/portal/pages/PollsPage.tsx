@@ -2,14 +2,16 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { fullName, type Chapter, type Poll } from "../data";
+import { can, canClosePoll, fullName, pollEligible, pollHeld, type Poll } from "../data";
 import { usePortal } from "../store";
-import { ago, Avatar, Badge, Button, Empty, Icon, MemberLink, Modal, PageHead, downloadCsv, plural, relDay, when } from "../ui";
+import { ago, Avatar, Badge, Button, Empty, Icon, MemberLink, Modal, PageHead, downloadCsv, relDay, when } from "../ui";
 
-// Polls, as the app makes them: a question posted in a chat or feed, one or several answers, a
-// closing time, results shown as they come or hidden until it closes, and the officer settings
-// (required, anonymous). The page lists every poll, open ones first; click one for its results, who
-// voted for what (unless it's anonymous) and who hasn't voted yet.
+// Polls, as the app keeps them (the polls table, with poll_results): made on Activities for roles
+// and groups, or inside a chat or feed for the people in it, one or several answers, a closing
+// time and a security level. Off shows results as they come; Medium and Max hold the split and the
+// names back until the poll closes (officers included), so the page shows only how many voted; an
+// anonymous poll never names anyone. The page lists every poll you can see, open ones first; click
+// one for its results and, where names are shown, who voted for what and who hasn't voted yet.
 
 const CLOSES = [
   { label: "24 hours", days: 1 },
@@ -17,14 +19,8 @@ const CLOSES = [
   { label: "1 week", days: 7 },
   { label: "Never", days: null },
 ];
-const PLACES = ["Announcements", "Whole org chat", "Officer feed"];
+const LEVEL: Record<Poll["security"], string> = { low: "Off", medium: "Medium", high: "Max" };
 
-function eligible(c: Chapter, poll: Poll) {
-  return c.members.filter((m) => !m.suspended && (poll.audienceRoles.length === 0 || poll.audienceRoles.includes(m.roleId)));
-}
-function voted(poll: Poll) {
-  return new Set(poll.options.flatMap((o) => o.voterIds));
-}
 const isOpen = (poll: Poll) => !poll.closed && (poll.closesAt === null || poll.closesAt > Date.now());
 /** Open polls first, closing soonest; then closed ones, newest first. */
 const order = (a: Poll, b: Poll) => {
@@ -34,14 +30,10 @@ const order = (a: Poll, b: Poll) => {
   if (oa) return (a.closesAt ?? Infinity) - (b.closesAt ?? Infinity);
   return (b.closesAt ?? b.createdAt) - (a.closesAt ?? a.createdAt);
 };
-/** The settings a poll was posted with, in words. */
-const settings = (poll: Poll) =>
-  [
-    poll.allowMultiple ? "Several answers" : "One answer",
-    poll.required ? "Required" : "Optional",
-    poll.anonymous ? "Anonymous" : "Names shown",
-    poll.hideResults ? "Results hidden until it closes" : "Results shown as votes come in",
-  ].join(" · ");
+/** The settings a poll was made with, in words. */
+const settings = (poll: Poll) => [poll.allowMultiple ? "Several answers" : "One answer", poll.anonymous ? "Anonymous" : "Names shown", `Security ${LEVEL[poll.security]}`].join(" · ");
+/** Names are known only for a poll that isn't anonymous and isn't holding its results back. */
+const named = (poll: Poll) => !poll.anonymous && !pollHeld(poll);
 
 export default function PollsPage() {
   const { chapter: c } = usePortal();
@@ -56,7 +48,7 @@ export default function PollsPage() {
 
   return (
     <div className="pt-page">
-      <PageHead title="Polls" sub="Every poll in your chats and feeds, open ones first. Click one for the results and who hasn’t voted.">
+      <PageHead title="Polls" sub="Every poll you can see, open ones first. Click one for the results and, when names are shown, who hasn’t voted.">
         <Button kind="primary" icon="plus" onClick={() => setMaking(true)}>
           New poll
         </Button>
@@ -74,9 +66,10 @@ export default function PollsPage() {
           </thead>
           <tbody>
             {[...c.polls].sort(order).map((p) => {
-              const who = eligible(c, p);
-              const n = voted(p).size;
-              const top = [...p.options].sort((a, b) => b.voterIds.length - a.voterIds.length)[0];
+              const who = pollEligible(c, p);
+              const n = p.voters;
+              const held = pollHeld(p);
+              const top = [...p.options].sort((a, b) => (b.votes ?? 0) - (a.votes ?? 0))[0];
               const live = isOpen(p);
               return (
                 <tr key={p.id} onClick={() => go(p.id)} tabIndex={0} onKeyDown={(e) => e.key === "Enter" && go(p.id)}>
@@ -89,21 +82,25 @@ export default function PollsPage() {
                         <b>{p.question}</b>
                         <small>
                           {p.where}
-                          {p.required ? " · Required" : ""}
                           {p.anonymous ? " · Anonymous" : ""}
+                          {p.security !== "low" ? ` · ${LEVEL[p.security]}` : ""}
                         </small>
                       </span>
                     </span>
                   </td>
                   <td>
-                    <span className="pt-rate">
-                      <span className="pt-meter" aria-hidden="true">
-                        <span style={{ width: `${(n / Math.max(1, who.length)) * 100}%` }} />
+                    {who.length ? (
+                      <span className="pt-rate">
+                        <span className="pt-meter" aria-hidden="true">
+                          <span style={{ width: `${Math.min(100, (n / Math.max(1, who.length)) * 100)}%` }} />
+                        </span>
+                        {n} of {who.length}
                       </span>
-                      {n} of {who.length}
-                    </span>
+                    ) : (
+                      <span>{n} voted</span>
+                    )}
                   </td>
-                  <td className="pt-hide-s">{p.hideResults && live ? <span className="pt-muted">Hidden until it closes</span> : top && top.voterIds.length ? top.label : <span className="pt-muted">No votes yet</span>}</td>
+                  <td className="pt-hide-s">{held ? <span className="pt-muted">Results show when it closes</span> : top && top.votes ? top.label : <span className="pt-muted">No votes yet</span>}</td>
                   <td className="pt-hide-s">
                     {p.closesAt === null ? (
                       <span className="pt-muted">Stays open</span>
@@ -133,27 +130,33 @@ export default function PollsPage() {
 function Detail({ poll, onBack }: { poll: Poll; onBack: () => void }) {
   const p = usePortal();
   const c = p.chapter;
-  const who = eligible(c, poll);
-  const did = voted(poll);
-  const notYet = who.filter((m) => !did.has(m.id));
-  const total = Math.max(1, poll.options.reduce((s, o) => s + o.voterIds.length, 0));
+  const who = pollEligible(c, poll);
+  const held = pollHeld(poll);
+  const names = named(poll);
+  const did = new Set(names ? poll.options.flatMap((o) => o.voterIds) : []);
+  const notYet = names ? who.filter((m) => !did.has(m.id)) : [];
+  const total = Math.max(1, poll.options.reduce((s, o) => s + (o.votes ?? 0), 0));
   const live = isOpen(poll);
   const name = (id: string) => {
     const m = c.members.find((x) => x.id === id);
     return m ? fullName(m) : "Former member";
   };
-  const max = Math.max(...poll.options.map((o) => o.voterIds.length));
+  const max = Math.max(...poll.options.map((o) => o.votes ?? 0));
   const [side, setSide] = useState<"not" | "did">("not");
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [asking, setAsking] = useState<null | "close" | "remind">(null);
   const votedList = who.filter((m) => did.has(m.id));
   const list = side === "not" ? notYet : votedList;
   const choiceOf = (id: string) => poll.options.filter((o) => o.voterIds.includes(id)).map((o) => o.label).join(", ");
+  // close_poll: its maker, or Moderate. Live, it exists once 20261130 has run.
+  const closable = live && canClosePoll(c, poll) && (!p.live || c.server.sweep);
+  const countLine = who.length ? `${poll.voters} of ${who.length} voted` : `${poll.voters} voted`;
 
+  // Never a Who column for an anonymous poll, and no counts at all while the results are held.
   const exportCsv = () =>
     downloadCsv(`${poll.question}.csv`, [
-      ["Option", "Votes", ...(poll.anonymous ? [] : ["Who"])],
-      ...poll.options.map((o) => [o.label, o.voterIds.length, ...(poll.anonymous ? [] : [o.voterIds.map(name).join("; ")])]),
+      ["Option", "Votes", ...(names ? ["Who"] : [])],
+      ...poll.options.map((o) => [o.label, o.votes ?? "", ...(names ? [o.voterIds.map(name).join("; ")] : [])]),
     ]);
 
   return (
@@ -172,10 +175,12 @@ function Detail({ poll, onBack }: { poll: Poll; onBack: () => void }) {
           </>
         }
       >
-        <Button icon="download" onClick={exportCsv}>
-          Export
-        </Button>
-        {live && (
+        {!held && (
+          <Button icon="download" onClick={exportCsv}>
+            Export
+          </Button>
+        )}
+        {closable && (
           <Button kind="plain" onClick={() => setAsking("close")}>
             Close poll
           </Button>
@@ -186,25 +191,28 @@ function Detail({ poll, onBack }: { poll: Poll; onBack: () => void }) {
         <section className="pt-card">
           <h2 className="pt-card-title">Results</h2>
           <p className="pt-muted pt-poll-note">
-            {did.size} of {who.length} voted
-            {poll.anonymous ? " · anonymous, so officers see counts, not names" : ""}
-            {poll.hideResults && live ? " · members see results when it closes" : ""}
+            {countLine}
+            {held ? " · Results show when it closes" : poll.anonymous ? " · anonymous, so officers see counts, not names" : ""}
           </p>
           <ul className="pt-results">
             {poll.options.map((o) => {
-              const pct = Math.round((o.voterIds.length / total) * 100);
+              const pct = Math.round(((o.votes ?? 0) / total) * 100);
               return (
-                <li key={o.id} data-top={o.voterIds.length === max && max > 0}>
+                <li key={o.id} data-top={!held && o.votes === max && max > 0}>
                   <div className="pt-result-top">
                     <b>{o.label}</b>
-                    <span>
-                      {o.voterIds.length} · {pct}%
-                    </span>
+                    {!held && (
+                      <span>
+                        {o.votes ?? 0} · {pct}%
+                      </span>
+                    )}
                   </div>
-                  <span className="pt-meter" aria-hidden="true">
-                    <span style={{ width: `${pct}%` }} />
-                  </span>
-                  {!poll.anonymous && o.voterIds.length > 0 && (
+                  {!held && (
+                    <span className="pt-meter" aria-hidden="true">
+                      <span style={{ width: `${pct}%` }} />
+                    </span>
+                  )}
+                  {names && o.voterIds.length > 0 && (
                     <p className="pt-voters">
                       {(expanded.has(o.id) ? o.voterIds : o.voterIds.slice(0, 6)).map((id, k, arr) => (
                         <span key={id}>
@@ -237,40 +245,45 @@ function Detail({ poll, onBack }: { poll: Poll; onBack: () => void }) {
         </section>
 
         <aside className="pt-card pt-preview">
-          <span className="pt-seg pt-seg-tabs" role="radiogroup" aria-label="Show">
-            <button type="button" role="radio" aria-checked={side === "not"} onClick={() => setSide("not")}>
-              Haven’t voted <span className="pt-muted">{notYet.length}</span>
-            </button>
-            <button type="button" role="radio" aria-checked={side === "did"} onClick={() => setSide("did")}>
-              Voted <span className="pt-muted">{votedList.length}</span>
-            </button>
-          </span>
-          <p className="pt-muted">
-            {side === "not"
-              ? `${notYet.length} of ${who.length} who can vote${poll.required ? " · voting is required" : ""}`
-              : poll.anonymous
-                ? "Anonymous: you can see who voted, not what they picked."
-                : `${votedList.length} of ${who.length}, with what they picked`}
-          </p>
-          {side === "not" && live && notYet.length > 0 && (
-            <Button icon="bell" onClick={() => (notYet.length === 1 ? p.remindPoll(poll.id, [notYet[0].id]) : setAsking("remind"))}>
-              Remind {notYet.length}
-            </Button>
+          {names ? (
+            <>
+              <span className="pt-seg pt-seg-tabs" role="radiogroup" aria-label="Show">
+                <button type="button" role="radio" aria-checked={side === "not"} onClick={() => setSide("not")}>
+                  Haven’t voted <span className="pt-muted">{notYet.length}</span>
+                </button>
+                <button type="button" role="radio" aria-checked={side === "did"} onClick={() => setSide("did")}>
+                  Voted <span className="pt-muted">{votedList.length}</span>
+                </button>
+              </span>
+              <p className="pt-muted">{side === "not" ? `${notYet.length} of ${who.length} who can vote` : `${votedList.length} of ${who.length}, with what they picked`}</p>
+              {side === "not" && live && notYet.length > 0 && !p.live && (
+                <Button icon="bell" onClick={() => (notYet.length === 1 ? p.remindPoll(poll.id, [notYet[0].id]) : setAsking("remind"))}>
+                  Remind {notYet.length}
+                </Button>
+              )}
+              <ul className="pt-mini">
+                {list.map((m) => (
+                  <li key={m.id}>
+                    <span className="pt-person">
+                      <Avatar name={fullName(m)} size={28} />
+                      <span>
+                        <MemberLink id={m.id}>{fullName(m)}</MemberLink>
+                        {side === "did" && <small>{choiceOf(m.id)}</small>}
+                      </span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              {list.length === 0 && <p className="pt-muted">{side === "not" ? "Everyone who can vote has voted." : "No votes yet."}</p>}
+            </>
+          ) : (
+            <>
+              <h2 className="pt-card-title">Who voted</h2>
+              <p className="pt-muted">
+                {countLine}. {poll.anonymous ? "Anonymous: no one sees who voted or what they picked." : "Names show when it closes, as they do in the app."}
+              </p>
+            </>
           )}
-          <ul className="pt-mini">
-            {list.map((m) => (
-              <li key={m.id}>
-                <span className="pt-person">
-                  <Avatar name={fullName(m)} size={28} />
-                  <span>
-                    <MemberLink id={m.id}>{fullName(m)}</MemberLink>
-                    {side === "did" && !poll.anonymous && <small>{choiceOf(m.id)}</small>}
-                  </span>
-                </span>
-              </li>
-            ))}
-          </ul>
-          {list.length === 0 && <p className="pt-muted">{side === "not" ? "Everyone who can vote has voted." : "No votes yet."}</p>}
         </aside>
       </div>
 
@@ -296,8 +309,7 @@ function Detail({ poll, onBack }: { poll: Poll; onBack: () => void }) {
         }
       >
         <p>
-          No one can vote after this{poll.hideResults ? ", and members see the results" : ""}. {did.size} of {who.length} have voted
-          {notYet.length && poll.required ? `; ${plural(notYet.length, "member")} who had to vote never did` : ""}.
+          No one can vote after this{held ? ", and everyone sees the results" : ""}. {countLine}.
         </p>
       </Modal>
       <Modal
@@ -335,19 +347,32 @@ function Detail({ poll, onBack }: { poll: Poll; onBack: () => void }) {
   );
 }
 
+/** New poll, as create_poll takes it: for roles, with Off, Medium or Max security. */
 function NewPoll({ open, onClose }: { open: boolean; onClose: () => void }) {
   const p = usePortal();
+  const c = p.chapter;
+  const ranked = [...c.roles].filter((r) => !r.probation).sort((a, b) => a.rank - b.rank);
   const [question, setQuestion] = useState("");
   const [options, setOptions] = useState(["", ""]);
-  const [where, setWhere] = useState(PLACES[0]);
+  const [roles, setRoles] = useState<string[]>(ranked.map((r) => r.id));
   const [closes, setCloses] = useState(1);
   const [multiple, setMultiple] = useState(false);
-  const [required, setRequired] = useState(false);
-  const [hide, setHide] = useState(false);
   const [anonymous, setAnonymous] = useState(false);
+  const [security, setSecurity] = useState<Poll["security"]>("low");
+  const places = c.events.filter((e) => e.hasPlace && !e.archived && e.startsAt > Date.now() - 86_400_000);
+  const [place, setPlace] = useState("");
+  const [radius, setRadius] = useState("150");
   const filled = options.map((o) => o.trim()).filter(Boolean);
   const dupes = new Set(filled.map((o) => o.toLowerCase())).size !== filled.length;
-  const ok = question.trim() && filled.length >= 2 && !dupes;
+  // Medium and Max show results when the poll closes, so they need a closing time.
+  const held = security !== "low";
+  const neverIdx = CLOSES.findIndex((x) => x.days === null);
+  const closesIdx = held && closes === neverIdx ? 0 : closes;
+  // Max: only with Manage security, and only where people vote in person (an event's check-in place).
+  const maxOk = can(c, "manage_security");
+  const radiusM = Number(radius);
+  const placeOk = security !== "high" || (!!place && Number.isInteger(radiusM) && radiusM >= 25 && radiusM <= 1000);
+  const ok = question.trim() && filled.length >= 2 && !dupes && roles.length > 0 && placeOk;
 
   const choice = (label: string, value: boolean, set: (v: boolean) => void, a: string, b: string) => (
     <div className="pt-field">
@@ -377,22 +402,17 @@ function NewPoll({ open, onClose }: { open: boolean; onClose: () => void }) {
             kind="primary"
             disabled={!ok}
             onClick={() => {
-              const days = CLOSES[closes].days;
+              const days = CLOSES[closesIdx].days;
               p.createPoll({
                 question: question.trim(),
-                where,
                 labels: filled,
-                audienceRoles: (() => {
-                  // A feed's poll reaches the roles that can view the feed; "everyone" is stored as [].
-                  const feed = p.chapter.feeds.find((f) => f.name === where);
-                  const ordinary = p.chapter.roles.filter((r) => !r.probation);
-                  return !feed || ordinary.every((r) => feed.viewRoles.includes(r.id)) ? [] : feed.viewRoles;
-                })(),
+                audienceRoles: roles,
                 closesAt: days === null ? null : Date.now() + days * 86_400_000,
                 allowMultiple: multiple,
-                hideResults: hide,
-                required,
                 anonymous,
+                security,
+                placeEventId: security === "high" ? place : null,
+                radiusM: security === "high" ? radiusM : null,
               });
               setQuestion("");
               setOptions(["", ""]);
@@ -427,30 +447,71 @@ function NewPoll({ open, onClose }: { open: boolean; onClose: () => void }) {
         )}
         {dupes && <small className="pt-muted">Two options are the same.</small>}
       </div>
-      <div className="pt-field-row">
-        <label className="pt-field">
-          <span>Post in</span>
-          <select value={where} onChange={(e) => setWhere(e.target.value)}>
-            {PLACES.map((x) => (
-              <option key={x}>{x}</option>
-            ))}
-          </select>
-        </label>
-        <label className="pt-field">
-          <span>Closes</span>
-          <select value={closes} onChange={(e) => setCloses(Number(e.target.value))}>
-            {CLOSES.map((x, i) => (
-              <option key={x.label} value={i}>
-                {x.label === "Never" ? "Stays open" : `In ${x.label}`}
-              </option>
-            ))}
-          </select>
-        </label>
+      <fieldset className="pt-field">
+        <span>Who can vote</span>
+        <div className="pt-chips pt-chips-pick">
+          {ranked.map((r) => {
+            const on = roles.includes(r.id);
+            return (
+              <button key={r.id} type="button" className="pt-chip" aria-pressed={on} onClick={() => setRoles((x) => (on ? x.filter((y) => y !== r.id) : [...x, r.id]))}>
+                {on && <Icon name="check" size={14} />}
+                {r.name}
+              </button>
+            );
+          })}
+        </div>
+      </fieldset>
+      <div className="pt-field">
+        <span>Security</span>
+        <span className="pt-seg pt-seg-tabs" role="radiogroup" aria-label="Security">
+          {(["low", "medium", ...(maxOk ? (["high"] as const) : [])] as Poll["security"][]).map((lv) => (
+            <button key={lv} type="button" role="radio" aria-checked={security === lv} onClick={() => setSecurity(lv)}>
+              {LEVEL[lv]}
+            </button>
+          ))}
+        </span>
+        <small className="pt-muted">
+          {security === "low"
+            ? "Results show as votes come in."
+            : security === "medium"
+              ? "No one sees the results or who voted until it closes."
+              : "Results wait for the close, and people vote only at the place you pick."}
+        </small>
       </div>
+      {security === "high" && (
+        <div className="pt-field-row">
+          <label className="pt-field">
+            <span>Vote at</span>
+            <select value={place} onChange={(e) => setPlace(e.target.value)}>
+              <option value="">{places.length ? "Pick an event’s check-in place" : "No event has a check-in place"}</option>
+              {places.map((e) => (
+                <option key={e.id} value={e.id}>
+                  {e.title}, {when(e.startsAt, { month: "short", day: "numeric" })}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="pt-field">
+            <span>Radius (m)</span>
+            <input inputMode="numeric" value={radius} onChange={(e) => setRadius(e.target.value.replace(/[^\d]/g, ""))} aria-label="Radius in metres" />
+          </label>
+        </div>
+      )}
+      {security === "high" && !(radiusM >= 25 && radiusM <= 1000) && <small className="pt-muted">Pick a radius from 25 to 1,000 m.</small>}
+      <label className="pt-field">
+        <span>Closes</span>
+        <select value={closesIdx} onChange={(e) => setCloses(Number(e.target.value))}>
+          {CLOSES.map((x, i) => (
+            <option key={x.label} value={i} disabled={held && x.days === null}>
+              {x.label === "Never" ? "Stays open" : `In ${x.label}`}
+            </option>
+          ))}
+        </select>
+      </label>
       {choice("Answers", multiple, setMultiple, "One answer", "Multiple answers")}
-      {choice("Is voting required?", required, setRequired, "Optional", "Required")}
-      {choice("Results", hide, setHide, "Show as they come", "Hide until closed")}
       {choice("Votes", anonymous, setAnonymous, "Named", "Anonymous")}
+      {roles.length === 0 && <small className="pt-muted">Pick who can vote.</small>}
     </Modal>
   );
 }
+

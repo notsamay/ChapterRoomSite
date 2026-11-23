@@ -1,5 +1,5 @@
 /* ── The public pages: pay for someone (/pay), buy tickets (/v), your tickets (/t) ───
-   The website's look, kept simple: the deep green ground, the logo, the headline in cream (Commissioner, like the rest of the page), and one white box, the same width in the same place on every page. On a
+   The website's look, kept simple (white since Nov 22, see the end): the logo, the headline (Commissioner, like the rest of the page), and one white box, the same width in the same place on every page. On a
    phone everything sits in the box; on a computer the details (what it's for, the order) move to
    the left under the headline and the box holds what you do. No green text, no images,
    gradients or texture. Spacing on an 8px scale: 8, 16, 24, 32, 48, 64. Brand colours only. */
@@ -151,4 +151,32 @@
 @media (prefers-reduced-motion: reduce) {
   .cr-pay-stripe, .cr-fold svg, .cr-site .cr-pay-btn { transition: none; }
   .cr-pay-head, .cr-box, .cr-pay-split > *, .cr-pay-state, [data-fold][data-open] > * { animation: none !important; }
+}
+
+/* ── White pages (Nov 22) ─────────────────────────────────────────────────────────
+   The public pages now read on white, like a receipt: the green logo, the org, the headline in
+   ink with its second line in grey, a hairline, then the content flat on the page. The green
+   stays only in buttons, the check, and the logo. No new colours. */
+.cr-pay { background: #ffffff; color: var(--deep); }
+.cr-pay-org { color: rgba(39, 48, 67, 0.75); }
+.cr-pay-title { color: var(--ink); }
+.cr-pay-title span + span { color: rgba(39, 48, 67, 0.55); }
+.cr-box { background: #ffffff; box-shadow: none; }
+
+@media (max-width: 900px) {
+  .cr-pay-in { padding-top: 32px; gap: 24px; }
+  .cr-box { margin: 0 24px; padding: 24px 0 calc(40px + env(safe-area-inset-bottom)); border-radius: 0; border-top: 1px solid rgba(18, 58, 46, 0.12); }
+  .cr-box[data-fold] { padding-top: 0; }
+}
+@media (min-width: 761px) and (max-width: 900px) {
+  .cr-box { margin: 0 40px; padding-left: 0; padding-right: 0; }
+}
+@media (min-width: 901px) {
+  .cr-box, .cr-pay-split > .cr-pay-card { border: 1px solid rgba(18, 58, 46, 0.12); box-shadow: 0 1px 2px rgba(6, 24, 17, 0.04), 0 16px 48px -16px rgba(6, 24, 17, 0.16); }
+  .cr-pay-split > .cr-pay-lead { color: var(--navy); }
+  .cr-pay-split > .cr-pay-sum { border-top-color: rgba(18, 58, 46, 0.12); }
+  .cr-pay-split > .cr-pay-sum .cr-pay-item h2, .cr-pay-split > .cr-pay-sum .cr-pay-item > span { color: var(--deep); }
+  .cr-pay-split > .cr-pay-sum .cr-pay-item p { color: rgba(39, 48, 67, 0.7); }
+  .cr-pay-split > .cr-pay-sum .cr-pay-lines div { color: var(--navy); }
+  .cr-pay-split > .cr-pay-sum .cr-pay-lines .cr-pay-total { border-top-color: rgba(18, 58, 46, 0.12); color: var(--deep); }
 }

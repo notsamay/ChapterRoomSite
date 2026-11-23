@@ -2,16 +2,22 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useMemo, useState } from "react";
-import { attendanceRate, excusesBy, feeFor, fullName, money, owesFee, type Chapter, type Member } from "../data";
+import { useEffect, useMemo, useState } from "react";
+import { actOnBlock, assignableRoles, attendanceRate, can, excusesBy, feeFor, fullName, isTop, money, owesFee, sections, topRole, type Chapter, type Member } from "../data";
 import { usePortal } from "../store";
-import { ago, Avatar, Badge, Button, Check, Drawer, Empty, Icon, Modal, PageHead, SearchBox, downloadCsv, plural, when } from "../ui";
+import { ago, Avatar, Badge, Button, Check, Drawer, Empty, Gate, Icon, Modal, PageHead, SearchBox, downloadCsv, plural, when } from "../ui";
 
 // Members: the whole roster in one table. Search and filter, sort by any column, select any number
 // of rows, then change their role, add them to a group, suspend them (with a reason) or remove them.
 // Click a row for that member's record: role, groups, attendance, excuses and payments, each linking
 // to the page where it can be changed. The filters and the open member live in the address
 // (?role= ?group= ?status= ?q= ?m=), so any page can link straight to a member or a filtered list.
+//
+// Each action needs its own power (Change roles, Manage groups, Suspend and remove members) and
+// follows the server's rank rule (can_act_on): you act only on members ranked below you, never on
+// the top-role holder, and only the top role acts on the org's founder. Bulk actions leave out
+// whoever the rule spares, say so first, and report the count the function returns. Membership-fee
+// figures need Admin.
 
 type Status = "all" | "active" | "suspended" | "overdue" | "low";
 type SortKey = "name" | "role" | "attendance" | "fees" | "joined";
@@ -32,8 +38,48 @@ function feeSummary(c: Chapter, m: Member) {
 }
 
 export default function MembersPage() {
+  const { chapter } = usePortal();
+  return (
+    <Gate allowed={sections(chapter).members} title="Members" needs="Change roles, or Suspend and remove members">
+      <MembersInner />
+    </Gate>
+  );
+}
+
+/** Who a bulk action can act on, and who it leaves out with why (the app's _actable). */
+function actable(c: Chapter, ids: string[], founder: boolean, also?: (m: Member) => string | null) {
+  const ok: string[] = [];
+  const out: { m: Member; why: string }[] = [];
+  for (const id of ids) {
+    const m = c.members.find((x) => x.id === id);
+    if (!m) continue;
+    const why = actOnBlock(c, m, founder) ?? also?.(m) ?? null;
+    if (why) out.push({ m, why });
+    else ok.push(id);
+  }
+  return { ok, out };
+}
+function LeftOut({ c, out }: { c: Chapter; out: { m: Member; why: string }[] }) {
+  if (!out.length) return null;
+  return (
+    <p className="pt-names">
+      {out.length} will be skipped:{" "}
+      {out
+        .slice(0, 8)
+        .map(({ m, why }) => (m.id === c.meId ? "you" : `${fullName(m)} (${why.charAt(0).toLowerCase()}${why.slice(1)})`))
+        .join(", ")}
+      {out.length > 8 ? ` and ${out.length - 8} more` : ""}.
+    </p>
+  );
+}
+
+function MembersInner() {
   const p = usePortal();
   const c = p.chapter;
+  const see = sections(c);
+  const canRole = can(c, "promote_members");
+  const canGroups = can(c, "manage_groups");
+  const canSuspend = can(c, "suspend_members");
   const router = useRouter();
   const qs = useSearchParams();
   const [q, setQ] = useState(qs.get("q") ?? "");
@@ -43,8 +89,9 @@ export default function MembersPage() {
   // ?sort=joined (from Home's "new members") shows the newest first.
   const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>(qs.get("sort") === "joined" ? { key: "joined", dir: -1 } : { key: "role", dir: 1 });
   const [sel, setSel] = useState<Set<string>>(new Set());
-  const [ask, setAsk] = useState<null | "suspend" | "remove">(null);
+  const [ask, setAsk] = useState<null | "suspend" | "reinstate" | "remove">(null);
   const [reason, setReason] = useState("");
+  const [alsoBan, setAlsoBan] = useState(false);
   const [askIds, setAskIds] = useState<string[]>([]);
   const [move, setMove] = useState<string | null>(null); // role picked in the bulk bar, waiting for a yes
 
@@ -79,7 +126,7 @@ export default function MembersPage() {
       .filter((m) => {
         if (status === "active") return !m.suspended;
         if (status === "suspended") return m.suspended;
-        if (status === "overdue") return feeSummary(c, m).overdue > 0;
+        if (status === "overdue") return see.fees && feeSummary(c, m).overdue > 0;
         if (status === "low") return (attendanceRate(c, m.id) ?? 100) < LOW;
         return true;
       })
@@ -102,7 +149,7 @@ export default function MembersPage() {
 
   const exportCsv = () =>
     downloadCsv(`${c.name} members.csv`, [
-      ["First name", "Last name", "Email", "Role", "Groups", "Status", "Attendance %", "Membership fees left", "Joined"],
+      ["First name", "Last name", "Email", "Role", "Groups", "Status", "Attendance %", ...(see.fees ? ["Membership fees left"] : []), "Joined"],
       ...rows.map((m) => [
         m.first,
         m.last,
@@ -111,14 +158,15 @@ export default function MembersPage() {
         m.groups.map(groupName).join("; "),
         m.suspended ? "Suspended" : "Active",
         attendanceRate(c, m.id) ?? "",
-        (feeSummary(c, m).left / 100).toFixed(2),
+        ...(see.fees ? [(feeSummary(c, m).left / 100).toFixed(2)] : []),
         m.joined,
       ]),
     ]);
 
-  const startAsk = (kind: "suspend" | "remove", ids: string[]) => {
+  const startAsk = (kind: "suspend" | "reinstate" | "remove", ids: string[]) => {
     setAskIds(ids);
     setReason("");
+    setAlsoBan(false);
     setAsk(kind);
   };
   const member = open ? c.members.find((m) => m.id === open) : null;
@@ -128,13 +176,19 @@ export default function MembersPage() {
   // groups they leave on the way (role-only groups follow the role).
   const moveSummary = (() => {
     if (!move) return null;
-    const people = selected.map((id) => c.members.find((m) => m.id === id)!).filter((m) => m.roleId !== move);
+    const notThere = selected.filter((id) => c.members.find((m) => m.id === id)?.roleId !== move);
+    const { ok, out } = actable(c, notThere, false, (m) => (m.suspended && !canSuspend ? "Suspended" : null));
+    const people = ok.map((id) => c.members.find((m) => m.id === id)!);
     const from = Array.from(new Set(people.map((m) => roleName(m.roleId))));
     const leaving = Array.from(
       new Set(people.flatMap((m) => m.groups.filter((g) => { const grp = c.groups.find((x) => x.id === g); return grp?.roleId && grp.roleId !== move; })))
     ).map(groupName);
-    return { people, from, leaving };
+    return { people, from, leaving, out, already: selected.length - notThere.length };
   })();
+  // Suspend, reinstate and remove spare you, the top-role holder, anyone ranked at or above you and
+  // (unless you hold the top role) the founder.
+  const askPlan = ask ? actable(c, askIds, true) : null;
+  const assignable = assignableRoles(c, null);
 
   const sortHead = (key: SortKey, label: string, className?: string) => (
     <th className={className} aria-sort={sort.key === key ? (sort.dir === 1 ? "ascending" : "descending") : undefined}>
@@ -149,14 +203,16 @@ export default function MembersPage() {
     <div className="pt-page">
       <PageHead
         title="Members"
-        sub={`${plural(c.members.filter((m) => !m.suspended).length, "active member")}${c.members.some((m) => m.suspended) ? `, ${c.members.filter((m) => m.suspended).length} suspended` : ""}. Click anyone for their attendance and payments, or tick rows to change many at once.`}
+        sub={`${plural(c.members.filter((m) => !m.suspended).length, "active member")}${c.members.some((m) => m.suspended) ? `, ${c.members.filter((m) => m.suspended).length} suspended` : ""}. Click anyone for their attendance${see.fees ? " and payments" : ""}, or tick rows to change many at once.`}
       >
         <Button icon="download" onClick={exportCsv}>
           Export CSV
         </Button>
-        <Link href="/portal/roles?tab=codes" className="pt-btn" data-kind="primary">
-          <Icon name="plus" size={18} /> Invite
-        </Link>
+        {see.roles && (
+          <Link href="/portal/roles?tab=codes" className="pt-btn" data-kind="primary">
+            <Icon name="plus" size={18} /> Invite
+          </Link>
+        )}
       </PageHead>
 
       <div className="pt-toolbar">
@@ -181,7 +237,7 @@ export default function MembersPage() {
           <option value="all">Everyone</option>
           <option value="active">Active</option>
           <option value="suspended">Suspended</option>
-          <option value="overdue">Overdue on fees</option>
+          {see.fees && <option value="overdue">Overdue on fees</option>}
           <option value="low">Attendance under {LOW}%</option>
         </select>
         <span className="pt-muted">
@@ -205,48 +261,53 @@ export default function MembersPage() {
       {selected.length > 0 && (
         <div className="pt-bulk" role="region" aria-label="Selected members">
           <b>{selected.length} selected</b>
-          <select
-            value=""
-            onChange={(e) => {
-              if (e.target.value) setMove(e.target.value);
-            }}
-            aria-label="Change role"
-          >
-            <option value="">Change role…</option>
-            {ranked
-              .filter((r) => !r.probation)
-              .map((r) => (
+          {canRole && assignable.length > 0 && (
+            <select
+              value=""
+              onChange={(e) => {
+                if (e.target.value) setMove(e.target.value);
+              }}
+              aria-label="Change role"
+            >
+              <option value="">Change role…</option>
+              {assignable.map((r) => (
                 <option key={r.id} value={r.id}>
                   {r.name}
                 </option>
               ))}
-          </select>
-          <select
-            value=""
-            onChange={(e) => {
-              if (e.target.value) p.addMembersToGroup(selected, e.target.value);
-            }}
-            aria-label="Add to group"
-          >
-            <option value="">Add to group…</option>
-            {c.groups
-              .filter((g) => !g.roleId)
-              .map((g) => (
-                <option key={g.id} value={g.id}>
-                  {g.name}
-                </option>
-              ))}
-          </select>
-          {anySuspended ? (
-            <Button onClick={() => p.reinstateMembers(selected)}>Reinstate</Button>
-          ) : (
-            <Button kind="danger" onClick={() => startAsk("suspend", selected)}>
-              Suspend
+            </select>
+          )}
+          {canGroups && (
+            <select
+              value=""
+              onChange={(e) => {
+                if (e.target.value) p.addMembersToGroup(selected, e.target.value);
+              }}
+              aria-label="Add to group"
+            >
+              <option value="">Add to group…</option>
+              {c.groups
+                .filter((g) => !g.roleId)
+                .map((g) => (
+                  <option key={g.id} value={g.id}>
+                    {g.name}
+                  </option>
+                ))}
+            </select>
+          )}
+          {canSuspend &&
+            (anySuspended ? (
+              <Button onClick={() => startAsk("reinstate", selected)}>Reinstate</Button>
+            ) : (
+              <Button kind="danger" onClick={() => startAsk("suspend", selected)}>
+                Suspend
+              </Button>
+            ))}
+          {canSuspend && (
+            <Button kind="danger" onClick={() => startAsk("remove", selected)}>
+              Remove
             </Button>
           )}
-          <Button kind="danger" onClick={() => startAsk("remove", selected)}>
-            Remove
-          </Button>
           <Button kind="ghost" onClick={clear}>
             Clear
           </Button>
@@ -269,7 +330,7 @@ export default function MembersPage() {
               {sortHead("role", "Role")}
               <th className="pt-hide-s">Groups</th>
               {sortHead("attendance", "Attendance")}
-              {sortHead("fees", "Membership fees")}
+              {see.fees && sortHead("fees", "Membership fees")}
               {sortHead("joined", "Joined", "pt-hide-s pt-hide-m")}
             </tr>
           </thead>
@@ -319,6 +380,7 @@ export default function MembersPage() {
                       </span>
                     )}
                   </td>
+                  {see.fees && (
                   <td>
                     {fee.owed === 0 ? (
                       <span className="pt-muted" title="No membership fee applies to them">
@@ -332,6 +394,7 @@ export default function MembersPage() {
                       <Badge tone="good">Paid</Badge>
                     )}
                   </td>
+                  )}
                   <td className="pt-hide-s pt-hide-m pt-muted pt-nowrap">{when(new Date(m.joined).getTime(), { month: "short", year: "numeric" })}</td>
                 </tr>
               );
@@ -350,6 +413,37 @@ export default function MembersPage() {
         {member && <MemberDetail m={member} onAsk={(k) => startAsk(k, [member.id])} />}
       </Drawer>
 
+      {c.server.hardening && canSuspend && c.bans && (
+        <section className="pt-card" aria-label="Banned">
+          <h2 className="pt-card-title">Banned</h2>
+          {c.bans.length ? (
+            <ul className="pt-mini">
+              {[...c.bans]
+                .sort((x, y) => y.at - x.at)
+                .map((b) => (
+                  <li key={b.memberId}>
+                    <span className="pt-person">
+                      <Avatar name={b.name} size={28} />
+                      <span>
+                        {b.name}
+                        <small>
+                          Banned {ago(b.at)}
+                          {b.reason ? ` · ${b.reason}` : ""}
+                        </small>
+                      </span>
+                    </span>
+                    <Button kind="ghost" onClick={() => p.unban(b.memberId)}>
+                      Unban
+                    </Button>
+                  </li>
+                ))}
+            </ul>
+          ) : (
+            <p className="pt-muted">No one is banned. Remove someone with “Also ban” and no code lets them back in until they’re unbanned.</p>
+          )}
+        </section>
+      )}
+
       <Modal
         open={!!moveSummary}
         onClose={() => setMove(null)}
@@ -363,7 +457,7 @@ export default function MembersPage() {
               kind="primary"
               disabled={!moveSummary?.people.length}
               onClick={() => {
-                if (move && moveSummary) p.setMembersRole(moveSummary.people.map((m) => m.id), move);
+                if (move && moveSummary) p.setMembersRole(moveSummary.people.map((m) => m.id), move, moveSummary.out.length);
                 setMove(null);
                 clear();
               }}
@@ -378,12 +472,13 @@ export default function MembersPage() {
             <p>
               {moveSummary.people.length
                 ? `From ${moveSummary.from.join(", ")}. They get what ${roleName(move!)} can do and see straight away.`
-                : `Everyone selected is already ${roleName(move!)}.`}
+                : moveSummary.already === selected.length
+                  ? `Everyone selected is already ${roleName(move!)}.`
+                  : "No one selected can be moved by you."}
             </p>
             {moveSummary.leaving.length > 0 && <p>They leave {moveSummary.leaving.join(", ")}, which only {moveSummary.leaving.length === 1 ? "its role" : "their roles"} can be in.</p>}
-            {selected.length > moveSummary.people.length && moveSummary.people.length > 0 && (
-              <p>{plural(selected.length - moveSummary.people.length, "person is", "people are")} already {roleName(move!)} and stay as they are.</p>
-            )}
+            {moveSummary.already > 0 && moveSummary.people.length > 0 && <p>{plural(moveSummary.already, "person is", "people are")} already {roleName(move!)} and stay as they are.</p>}
+            <LeftOut c={c} out={moveSummary.out} />
           </>
         )}
       </Modal>
@@ -391,7 +486,7 @@ export default function MembersPage() {
       <Modal
         open={ask === "suspend"}
         onClose={() => setAsk(null)}
-        title={askIds.length === 1 ? `Suspend ${fullName(c.members.find((m) => m.id === askIds[0])!)}?` : `Suspend ${askIds.length} members?`}
+        title={askPlan?.ok.length === 1 ? `Suspend ${fullName(c.members.find((m) => m.id === askPlan.ok[0])!)}?` : `Suspend ${askPlan?.ok.length ?? 0} members?`}
         actions={
           <>
             <Button kind="ghost" onClick={() => setAsk(null)}>
@@ -399,19 +494,20 @@ export default function MembersPage() {
             </Button>
             <Button
               kind="danger"
-              disabled={!reason.trim()}
+              disabled={!reason.trim() || !askPlan?.ok.length}
               onClick={() => {
-                p.suspendMembers(askIds, reason.trim());
+                if (askPlan) p.suspendMembers(askPlan.ok, reason.trim(), askPlan.out.length);
                 setAsk(null);
                 clear();
               }}
             >
-              Suspend
+              Suspend {askPlan && askPlan.ok.length > 1 ? askPlan.ok.length : ""}
             </Button>
           </>
         }
       >
         <p>They keep their account but can’t post, send messages or RSVP until you reinstate them. The reason is saved with the suspension.</p>
+        {askPlan && <LeftOut c={c} out={askPlan.out} />}
         <label className="pt-field">
           <span>Reason</span>
           <textarea value={reason} onChange={(e) => setReason(e.target.value)} rows={3} placeholder="Missed three mandatory events without an excuse" />
@@ -419,9 +515,36 @@ export default function MembersPage() {
       </Modal>
 
       <Modal
+        open={ask === "reinstate"}
+        onClose={() => setAsk(null)}
+        title={`Reinstate ${askPlan?.ok.length === 1 ? fullName(c.members.find((m) => m.id === askPlan.ok[0])!) : `${askPlan?.ok.length ?? 0} members`}?`}
+        actions={
+          <>
+            <Button kind="ghost" onClick={() => setAsk(null)}>
+              Cancel
+            </Button>
+            <Button
+              kind="primary"
+              disabled={!askPlan?.ok.length}
+              onClick={() => {
+                if (askPlan) p.reinstateMembers(askPlan.ok, askPlan.out.length);
+                setAsk(null);
+                clear();
+              }}
+            >
+              Reinstate
+            </Button>
+          </>
+        }
+      >
+        <p>They get back the role they had before, and can post, send messages and RSVP again.</p>
+        {askPlan && <LeftOut c={c} out={askPlan.out} />}
+      </Modal>
+
+      <Modal
         open={ask === "remove"}
         onClose={() => setAsk(null)}
-        title={askIds.length === 1 ? `Remove ${fullName(c.members.find((m) => m.id === askIds[0]) ?? c.members[0])}?` : `Remove ${askIds.length} members?`}
+        title={askPlan?.ok.length === 1 ? `Remove ${fullName(c.members.find((m) => m.id === askPlan.ok[0])!)}?` : `Remove ${askPlan?.ok.length ?? 0} members?`}
         actions={
           <>
             <Button kind="ghost" onClick={() => setAsk(null)}>
@@ -429,29 +552,77 @@ export default function MembersPage() {
             </Button>
             <Button
               kind="danger"
+              disabled={!askPlan?.ok.length}
               onClick={() => {
-                p.removeMembers(askIds);
+                if (askPlan) p.removeMembers(askPlan.ok, c.server.hardening && alsoBan ? { reason: reason.trim() } : null);
                 setAsk(null);
                 setOpen(null);
                 clear();
               }}
             >
-              Remove
+              {alsoBan ? "Remove and ban" : "Remove"}
             </Button>
           </>
         }
       >
-        <p>They leave every chat, feed, album and group in the org at once. To come back they’ll need a new invite code.</p>
+        <p>
+          They leave every chat, feed, album and group in the org at once.{" "}
+          {alsoBan ? "No code lets them back in until an officer unbans them." : "To come back they’ll need a new invite code."}
+        </p>
+        {askPlan && <LeftOut c={c} out={askPlan.out} />}
+        {c.server.hardening && (
+          <>
+            <label className="pt-check-row">
+              <Check checked={alsoBan} onChange={setAlsoBan} label="Also ban" />
+              <span>Also ban</span>
+            </label>
+            {alsoBan && (
+              <label className="pt-field">
+                <span>Reason, for the record (optional)</span>
+                <textarea value={reason} onChange={(e) => setReason(e.target.value)} rows={2} />
+              </label>
+            )}
+          </>
+        )}
       </Modal>
     </div>
   );
 }
 
-function MemberDetail({ m, onAsk }: { m: Member; onAsk: (k: "suspend" | "remove") => void }) {
+function MemberDetail({ m, onAsk }: { m: Member; onAsk: (k: "suspend" | "reinstate" | "remove") => void }) {
   const p = usePortal();
   const c = p.chapter;
+  const see = sections(c);
+  const me = m.id === c.meId;
+  // The rank rule, worked out here as the app does, and (once 20261202 has run) asked of the
+  // server too with can_act_on for the one member open.
+  const [server, setServer] = useState<{ id: string; ok: boolean | null } | null>(null);
+  const { canActOn } = p;
+  useEffect(() => {
+    let gone = false;
+    if (me) return;
+    void canActOn(m.id).then((ok) => !gone && setServer({ id: m.id, ok }));
+    return () => {
+      gone = true;
+    };
+  }, [m.id, me, canActOn]);
+  const serverNo = server?.id === m.id && server.ok === false ? "Ranked at or above you" : null;
+  const roleBlock = me ? "You can’t change your own role" : (actOnBlock(c, m, false) ?? serverNo);
+  const suspendBlock = actOnBlock(c, m, true) ?? serverNo;
+  const options = assignableRoles(c, m);
+  const roleWhy = !can(c, "promote_members")
+    ? "Changing roles needs Change roles"
+    : roleBlock
+      ? roleBlock
+      : m.suspended
+        ? "Reinstate them to change their role"
+        : !options.length
+          ? "No role you can give"
+          : null;
+  const top = topRole(c);
+  const iAmTop = isTop(c, c.members.find((x) => x.id === c.meId)?.roleId);
+  const [handing, setHanding] = useState(false);
   const now = Date.now();
-  const ranked = [...c.roles].sort((a, b) => a.rank - b.rank).filter((r) => !r.probation);
   const past = c.events.filter((e) => e.startsAt < now && e.rsvps.some((r) => r.memberId === m.id)).sort((a, b) => b.startsAt - a.startsAt);
   const ahead = c.events.filter((e) => e.startsAt >= now && e.rsvps.some((r) => r.memberId === m.id)).sort((a, b) => a.startsAt - b.startsAt);
   const STATUS: Record<string, [string, "good" | "warn" | "bad" | "neutral"]> = {
@@ -490,21 +661,52 @@ function MemberDetail({ m, onAsk }: { m: Member; onAsk: (k: "suspend" | "remove"
       </section>}
       <section>
         <h3>Role</h3>
-        <select value={m.roleId} onChange={(e) => p.setMembersRole([m.id], e.target.value)} disabled={m.suspended} aria-label="Role">
-          {ranked.map((r) => (
+        <select value={m.roleId} onChange={(e) => e.target.value !== m.roleId && p.setMembersRole([m.id], e.target.value)} disabled={!!roleWhy} aria-label="Role" title={roleWhy ?? undefined}>
+          {!options.some((r) => r.id === m.roleId) && <option value={m.roleId}>{c.roles.find((r) => r.id === m.roleId)?.name ?? "No role"}</option>}
+          {options.map((r) => (
             <option key={r.id} value={r.id}>
               {r.name}
             </option>
           ))}
         </select>
-        {m.suspended && <small className="pt-muted pt-hint">Reinstate them to change their role.</small>}
+        {roleWhy && <small className="pt-muted pt-hint">{roleWhy}.</small>}
+        {iAmTop && top && !me && !m.suspended && (
+          <>
+            <button type="button" className="pt-add" onClick={() => setHanding(true)}>
+              Hand over {top.name}
+            </button>
+            <Modal
+              open={handing}
+              onClose={() => setHanding(false)}
+              title={`Hand ${top.name} to ${fullName(m)}?`}
+              actions={
+                <>
+                  <Button kind="ghost" onClick={() => setHanding(false)}>
+                    Cancel
+                  </Button>
+                  <Button
+                    kind="danger"
+                    onClick={() => {
+                      p.handOverTop(m.id);
+                      setHanding(false);
+                    }}
+                  >
+                    Hand it over
+                  </Button>
+                </>
+              }
+            >
+              <p>Only one person holds the top role. They get it now, and you move to the role ranked just below it.</p>
+            </Modal>
+          </>
+        )}
       </section>
       <section>
         <h3>Groups</h3>
         <div className="pt-chips pt-chips-pick">
           {c.groups.map((g) => {
             const inIt = m.groups.includes(g.id);
-            const locked = !!g.roleId && g.roleId !== m.roleId;
+            const locked = !can(c, "manage_groups") || (!!g.roleId && g.roleId !== m.roleId);
             return (
               <button
                 key={g.id}
@@ -512,7 +714,7 @@ function MemberDetail({ m, onAsk }: { m: Member; onAsk: (k: "suspend" | "remove"
                 className="pt-chip"
                 aria-pressed={inIt}
                 disabled={locked}
-                title={locked ? `${c.roles.find((r) => r.id === g.roleId)?.name} only` : undefined}
+                title={!can(c, "manage_groups") ? "Changing groups needs Manage groups" : locked ? `${c.roles.find((r) => r.id === g.roleId)?.name} only` : undefined}
                 onClick={() => (inIt ? p.removeMembersFromGroup([m.id], g.id) : p.addMembersToGroup([m.id], g.id))}
               >
                 {inIt && <Icon name="check" size={14} />}
@@ -584,25 +786,34 @@ function MemberDetail({ m, onAsk }: { m: Member; onAsk: (k: "suspend" | "remove"
           ahead.length === 0 && <p className="pt-muted">No events yet.</p>
         )}
       </section>
+      {see.fees && (
       <section>
         <h3>Payments</h3>
         {fees.length || bought.length ? (
           <ul className="pt-mini">
             {fees.map((f) => {
               const s = feeFor(f, m.id);
-              const last = (f.reminders ?? []).find((r) => r.memberIds.includes(m.id));
+              const last = f.assignees?.find((a) => a.memberId === m.id)?.remindedAt ?? (f.reminders ?? []).find((r) => r.memberIds.includes(m.id))?.at;
               return (
                 <li key={f.id}>
                   <Link href={`/portal/vouchers?v=${f.id}`} className="pt-mini-link">
                     {f.title}
                     <small>
                       {money(s.paid)} of {money(f.cents)} paid · due {when(f.dueAt)}
-                      {s.status !== "paid" && last ? ` · reminded ${ago(last.at)}` : ""}
+                      {s.status !== "paid" && last ? ` · reminded ${ago(last)}` : ""}
                     </small>
                   </Link>
                   <span className="pt-row-actions">
-                    {s.status === "paid" ? <Badge tone="good">Paid</Badge> : s.status === "overdue" ? <Badge tone="bad">{money(s.left)} overdue</Badge> : <Badge tone="warn">{money(s.left)} left</Badge>}
-                    {s.status !== "paid" && !m.suspended && (
+                    {s.status === "paid" ? (
+                      <Badge tone="good">Paid</Badge>
+                    ) : s.status === "processing" ? (
+                      <Badge>Processing</Badge>
+                    ) : s.status === "overdue" ? (
+                      <Badge tone="bad">{money(s.left)} overdue</Badge>
+                    ) : (
+                      <Badge tone="warn">{money(s.left)} left</Badge>
+                    )}
+                    {s.status !== "paid" && s.status !== "processing" && !m.suspended && can(c, "manage_events") && (
                       <Button kind="ghost" icon="bell" title={`Remind ${m.first} about ${f.title}`} onClick={() => p.remind(f.id, [m.id])} />
                     )}
                   </span>
@@ -628,12 +839,22 @@ function MemberDetail({ m, onAsk }: { m: Member; onAsk: (k: "suspend" | "remove"
           <p className="pt-muted">Nothing owed or bought.</p>
         )}
       </section>
-      {m.id !== c.meId && (
+      )}
+      {!me && can(c, "suspend_members") && (
         <section className="pt-detail-actions">
-          {m.suspended ? <Button onClick={() => p.reinstateMembers([m.id])}>Reinstate</Button> : <Button kind="danger" onClick={() => onAsk("suspend")}>Suspend</Button>}
-          <Button kind="danger" onClick={() => onAsk("remove")}>
+          {m.suspended ? (
+            <Button disabled={!!suspendBlock} title={suspendBlock ?? undefined} onClick={() => onAsk("reinstate")}>
+              Reinstate
+            </Button>
+          ) : (
+            <Button kind="danger" disabled={!!suspendBlock} title={suspendBlock ?? undefined} onClick={() => onAsk("suspend")}>
+              Suspend
+            </Button>
+          )}
+          <Button kind="danger" disabled={!!suspendBlock} title={suspendBlock ?? undefined} onClick={() => onAsk("remove")}>
             Remove from org
           </Button>
+          {suspendBlock && <small className="pt-muted pt-hint">{suspendBlock}.</small>}
         </section>
       )}
     </div>

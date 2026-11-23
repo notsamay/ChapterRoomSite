@@ -3,14 +3,14 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { feeFor, fullName, owesFee } from "./data";
+import { feeFor, fullName, owesFee, sections } from "./data";
 import { usePortal } from "./store";
 import { applyTheme, readTheme, saveTheme, type ThemePref } from "./theme";
 import { Avatar, Icon, type IconName } from "./ui";
 
-// The portal's frame: a quiet grey sidebar (the org, the pages in the app's own order with counts
-// of what's waiting, light or dark, who you are) and the page beside it. On a phone the sidebar
-// folds into a bar. One org: an officer has one chapter in the app today.
+// The portal's frame: a quiet grey sidebar (the org, the pages the member's powers cover in the
+// app's own order with counts of what's waiting, light or dark, who you are) and the page beside
+// it. On a phone the sidebar folds into a bar. One org: a member has one chapter in the app today.
 
 export default function Shell({ children }: { children: ReactNode }) {
   const { chapter, toasts, dismiss, live, signOut } = usePortal();
@@ -34,29 +34,36 @@ export default function Shell({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("keydown", k);
   }, []);
 
-  const excuses = chapter.events.reduce((n, e) => n + e.rsvps.filter((r) => r.excuse?.status === "pending").length, 0);
-  const overdue = new Set(
-    chapter.fees.filter((f) => f.membership).flatMap((f) => owesFee(chapter, f).filter((m) => feeFor(f, m.id).status === "overdue").map((m) => m.id))
-  ).size;
-  const unreviewed = chapter.security.filter((s) => !s.reviewed).length;
+  // What's waiting, from officer_waiting_counts() when the server has it (each count needs its own
+  // power and is 0 otherwise); worked out from the sample's rows otherwise.
+  const w = chapter.waiting;
+  const see = sections(chapter);
+  const excuses = w ? (w.excuses ?? 0) : chapter.events.reduce((n, e) => n + e.rsvps.filter((r) => r.excuse?.status === "pending").length, 0);
+  const overdue = new Set(chapter.fees.filter((f) => f.membership).flatMap((f) => owesFee(chapter, f).filter((m) => feeFor(f, m.id).status === "overdue").map((m) => m.id))).size;
+  const plans = w ? (w.plan_requests ?? 0) : 0;
+  const unreviewed = w ? (w.screenshots ?? 0) + (w.recordings ?? 0) + (w.exports ?? 0) : chapter.security.filter((s) => !s.reviewed).length;
   const openPolls = chapter.polls.filter((p) => !p.closed).length;
+  const groupAsks = w ? (w.group_requests ?? 0) : (chapter.groupRequests ?? []).length;
   const me = chapter.members.find((m) => m.id === chapter.meId)!;
   const myRole = chapter.roles.find((r) => r.id === me.roleId)!;
 
-  // Each count says what it counts, on hover and to screen readers.
-  type Item = { href: string; label: string; icon: IconName; count?: number; tone?: "bad"; means?: string };
+  // Each count says what it counts, on hover and to screen readers. Only the pages the member's
+  // powers cover are listed.
+  type Item = { href: string; label: string; icon: IconName; count?: number; tone?: "bad"; means?: string; show: boolean };
   const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-  const MAIN: Item[] = [
-    { href: "/portal", label: "Home", icon: "home" },
-    { href: "/portal/events", label: "Events", icon: "events", count: excuses || undefined, means: plural(excuses, "excuse waiting", "excuses waiting") },
-    { href: "/portal/vouchers", label: "Vouchers", icon: "fees", count: overdue || undefined, tone: "bad", means: plural(overdue, "member overdue", "members overdue") },
-    { href: "/portal/polls", label: "Polls", icon: "poll", count: openPolls || undefined, means: plural(openPolls, "poll open", "polls open") },
-    { href: "/portal/security", label: "Security", icon: "security", count: unreviewed || undefined, tone: "bad", means: plural(unreviewed, "event not reviewed", "events not reviewed") },
-  ];
-  const ADMIN: Item[] = [
-    { href: "/portal/members", label: "Members", icon: "members", count: chapter.members.length, means: plural(chapter.members.length, "member", "members") },
-    { href: "/portal/roles", label: "Roles and groups", icon: "roles" },
-  ];
+  const MAIN = ([
+    { href: "/portal", label: "Home", icon: "home", show: true },
+    { href: "/portal/events", label: "Events", icon: "events", count: (see.vouchers && excuses) || undefined, means: plural(excuses, "excuse waiting", "excuses waiting"), show: see.events },
+    w
+      ? { href: "/portal/vouchers", label: "Vouchers", icon: "fees", count: plans || undefined, means: plural(plans, "payment plan waiting", "payment plans waiting"), show: see.vouchers }
+      : { href: "/portal/vouchers", label: "Vouchers", icon: "fees", count: overdue || undefined, tone: "bad", means: plural(overdue, "member overdue", "members overdue"), show: see.vouchers },
+    { href: "/portal/polls", label: "Polls", icon: "poll", count: openPolls || undefined, means: plural(openPolls, "poll open", "polls open"), show: see.polls },
+    { href: "/portal/security", label: "Security", icon: "security", count: unreviewed || undefined, tone: "bad", means: plural(unreviewed, "event not reviewed", "events not reviewed"), show: see.security },
+  ] as Item[]).filter((n) => n.show);
+  const ADMIN_NAV = ([
+    { href: "/portal/members", label: "Members", icon: "members" as IconName, count: chapter.members.length, means: plural(chapter.members.length, "member", "members"), show: see.members },
+    { href: "/portal/roles", label: "Roles and groups", icon: "roles" as IconName, count: groupAsks || undefined, means: plural(groupAsks, "request to join a group", "requests to join a group"), show: see.roles },
+  ] as Item[]).filter((n) => n.show);
   const link = (n: Item) => {
     const on = n.href === "/portal" ? path === "/portal" : path?.startsWith(n.href);
     return (
@@ -100,8 +107,8 @@ export default function Shell({ children }: { children: ReactNode }) {
 
           <nav className="pt-nav" aria-label="Portal">
             {MAIN.map(link)}
-            <span className="pt-nav-head">Admin</span>
-            {ADMIN.map(link)}
+            {ADMIN_NAV.length > 0 && <span className="pt-nav-head">Members and roles</span>}
+            {ADMIN_NAV.map(link)}
           </nav>
 
           <div className="pt-side-foot">

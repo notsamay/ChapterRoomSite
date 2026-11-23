@@ -1,6 +1,7 @@
 node_modules
 .next
 .next-e2e
+.next-e2e-live
 test-results
 playwright-report
 out
@@ -12,3 +13,4 @@ out
 # Raw screenshot drops; the site uses public/screens/
 *.zip
 !.env.production
+_to_delete/

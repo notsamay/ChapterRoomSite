@@ -3,17 +3,20 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { effectivePowers, feedReach, fullName, inheritedFrom, POWERS, scopeLabel, type Chapter, type Feed, type PowerKey } from "../data";
+import { ADMIN, can, canManageRole, feedReach, fullName, inheritedFrom, isTop, memberPowers, PAYOUTS, rolePowers, scopeLabel, sections, SENSITIVE, type Chapter, type Feed, type PowerKey, type Role } from "../data";
 import { usePortal } from "../store";
-import { Avatar, Badge, Button, Drawer, Empty, Icon, MemberLink, Modal, PageHead, Tabs, plural, until } from "../ui";
+import { ago, Avatar, Badge, Button, Drawer, Empty, Gate, Icon, MemberLink, Modal, PageHead, Tabs, plural, until } from "../ui";
 
 // Roles and groups, as the app does them. Roles are ranked; each is switched on for the powers it
-// should have, and powers flow up (a role can do what it's given plus everything the roles under it
-// can do), so an inherited power shows as on and locked, with the role it comes from. Groups never
-// grant powers: a group is open to everyone or belongs to one role. Invite codes put whoever joins
-// with one straight into that role. Feed access shows, read-only, who can view and post in each
-// feed (set per feed in the app, by role and group). The tab and the open feed live in the address
-// (?tab= ?f=).
+// should have. Admin comes with every other power (but Payouts, once 20261202 has run), so those
+// show on and locked. Before 20261203 powers also flow up (a role can do what it's given plus
+// everything the roles under it can do), so an inherited power shows as on and locked, with the
+// role it comes from; after it, each role holds only its own. You change only roles ranked below
+// yours (the top role changes any), and only someone with Payouts gives or removes Payouts. Groups
+// never grant powers: a group is open to everyone or belongs to one role. Invite codes put whoever
+// joins with one straight into that role; roles holding Admin, Change roles, Suspend and remove
+// members or Payouts get none. Feed access shows, read-only, who can view and post in each feed.
+// The tab and the open feed live in the address (?tab= ?f=). The page needs Admin.
 
 type Tab = "roles" | "groups" | "feeds" | "codes";
 const TABS: Tab[] = ["roles", "groups", "feeds", "codes"];
@@ -21,8 +24,8 @@ const LEVEL: Record<Feed["security"], string> = { low: "Off", medium: "Medium", 
 
 /** Who has officer access now, and who would if [roleId]'s own switch for it flipped. */
 function adminChange(c: Chapter, roleId: string) {
-  const key: PowerKey = "dashboard_access";
-  const has = (ch: Chapter) => new Set(ch.members.filter((m) => !m.suspended && effectivePowers(ch, m.roleId).has(key)).map((m) => m.id));
+  const key: PowerKey = ADMIN;
+  const has = (ch: Chapter) => new Set(ch.members.filter((m) => memberPowers(ch, m.id).has(key)).map((m) => m.id));
   const own = new Set(c.grants[roleId] ?? []);
   if (own.has(key)) own.delete(key);
   else own.add(key);
@@ -35,6 +38,15 @@ function adminChange(c: Chapter, roleId: string) {
 }
 
 export default function RolesPage() {
+  const { chapter } = usePortal();
+  return (
+    <Gate allowed={sections(chapter).roles} title="Roles and groups" needs="Admin">
+      <RolesInner />
+    </Gate>
+  );
+}
+
+function RolesInner() {
   const router = useRouter();
   const qs = useSearchParams();
   const t = qs.get("tab") as Tab | null;
@@ -61,213 +73,254 @@ export default function RolesPage() {
   );
 }
 
+/** Why a power switch is locked for this role, or null when the viewer can flip it. */
+function lockFor(c: Chapter, r: Role, key: PowerKey): { state: "top" | "admin" | "inherited" | null; why: string | null } {
+  const own = (c.grants[r.id] ?? []).includes(key);
+  if (isTop(c, r.id)) return { state: "top", why: "Always on for the top role" };
+  const held = rolePowers(c, r.id);
+  // Admin is every power (but Payouts once 20261202 has run): on and locked, whatever the switch says.
+  if (key !== ADMIN && held.has(ADMIN) && (key !== PAYOUTS || !c.server.hardening)) return { state: own ? null : "admin", why: "Comes with Admin" };
+  const from = inheritedFrom(c, r.id, key);
+  if (!own && from) return { state: "inherited", why: `From ${from.name}, which ranks lower. Turn it off there.` };
+  if (!canManageRole(c, r.id)) return { state: null, why: "You can only change roles ranked below yours" };
+  if (key === PAYOUTS && !can(c, PAYOUTS)) return { state: null, why: "Only someone with Payouts can give or remove Payouts" };
+  return { state: null, why: null };
+}
+
 function Powers() {
   const p = usePortal();
   const c = p.chapter;
   const ranked = [...c.roles].filter((r) => !r.probation).sort((a, b) => a.rank - b.rank);
   const restricted = c.roles.filter((r) => r.probation);
-  const top = ranked[0];
   const holders = (id: string) => c.members.filter((m) => m.roleId === id);
   const [preview, setPreview] = useState(ranked[3]?.id ?? ranked[0].id);
-  const cats = Array.from(new Set(POWERS.map((x) => x.category)));
-  const can = effectivePowers(c, preview);
-  const [admin, setAdmin] = useState<string | null>(null); // role whose officer access switch is waiting for a yes
+  const cats = Array.from(new Set(c.powers.map((x) => x.category)));
+  const held = rolePowers(c, preview);
+  const [admin, setAdmin] = useState<string | null>(null); // role whose Admin switch is waiting for a yes
   const change = admin ? adminChange(c, admin) : null;
-  const adminOn = admin ? (c.grants[admin] ?? []).includes("dashboard_access") : false;
-  const flip = (roleId: string, key: PowerKey) => (key === "dashboard_access" ? setAdmin(roleId) : p.togglePower(roleId, key));
+  const adminOn = admin ? (c.grants[admin] ?? []).includes(ADMIN) : false;
+  const flip = (roleId: string, key: PowerKey) => (key === ADMIN ? setAdmin(roleId) : p.togglePower(roleId, key));
+  // New members join as (chapters.default_role_id, 20261202): a role below yours that isn't
+  // restricted and holds none of the powers a code can't give.
+  const fallback = [...ranked].sort((a, b) => b.rank - a.rank)[0];
+  const defaultRole = c.roles.find((r) => r.id === c.defaultRoleId) ?? fallback;
+  const defaultOptions = ranked.filter((r) => !isTop(c, r.id) && canManageRole(c, r.id) && !SENSITIVE.some((k) => rolePowers(c, r.id).has(k)));
 
   return (
-    <div className="pt-split">
-      <div className="pt-table-wrap">
-        <table className="pt-table pt-matrix">
-          <thead>
-            <tr className="pt-matrix-cats">
-              <th />
-              {cats.map((cat) => (
-                <th key={cat} colSpan={POWERS.filter((x) => x.category === cat).length}>
-                  {cat}
-                </th>
+    <>
+      {c.server.hardening && (
+        <div className="pt-toolbar">
+          <label className="pt-inline-field">
+            <span>New members join as</span>
+            <select
+              value={defaultRole?.id ?? ""}
+              onChange={(e) => e.target.value && p.setDefaultRole(e.target.value)}
+              aria-label="New members join as"
+              disabled={!defaultOptions.length}
+            >
+              {defaultRole && !defaultOptions.some((r) => r.id === defaultRole.id) && <option value={defaultRole.id}>{defaultRole.name}</option>}
+              {defaultOptions.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.name}
+                </option>
               ))}
-            </tr>
-            <tr>
-              <th>Highest first</th>
-              {POWERS.map((pw) => (
-                <th key={pw.key} className="pt-matrix-h" title={pw.line}>
-                  {pw.label}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {ranked.map((r, i) => {
-              const people = holders(r.id);
-              return (
-                <tr key={r.id}>
+            </select>
+          </label>
+          <p className="pt-muted pt-grow">Joining with the org’s code puts people here. It can’t be a role with Admin, Change roles, Suspend and remove members or Payouts.</p>
+        </div>
+      )}
+      <div className="pt-split">
+        <div className="pt-table-wrap">
+          <table className="pt-table pt-matrix">
+            <thead>
+              <tr className="pt-matrix-cats">
+                <th />
+                {cats.map((cat) => (
+                  <th key={cat} colSpan={c.powers.filter((x) => x.category === cat).length}>
+                    {cat}
+                  </th>
+                ))}
+              </tr>
+              <tr>
+                <th>Highest first</th>
+                {c.powers.map((pw) => (
+                  <th key={pw.key} className="pt-matrix-h" title={pw.line}>
+                    {pw.label}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {ranked.map((r, i) => {
+                const people = holders(r.id);
+                const top = isTop(c, r.id);
+                return (
+                  <tr key={r.id}>
+                    <td>
+                      <span className="pt-role-cell">
+                        <span className="pt-role-tile" data-tone={i}>
+                          {r.name
+                            .split(" ")
+                            .map((w) => w[0])
+                            .join("")
+                            .slice(0, 2)}
+                        </span>
+                        <span>
+                          <b>{r.name}</b>
+                          <small>
+                            <Link href={`/portal/members?role=${r.id}`} className="pt-name-link" title={`See everyone who is ${r.name}`}>
+                              {plural(people.length, "member")}
+                            </Link>
+                            {top ? " · Top role" : ""}
+                            {c.server.hardening && r.id === defaultRole?.id ? " · New members join here" : ""}
+                          </small>
+                        </span>
+                      </span>
+                    </td>
+                    {c.powers.map((pw) => {
+                      const own = (c.grants[r.id] ?? []).includes(pw.key);
+                      const lock = lockFor(c, r, pw.key);
+                      const state = lock.state ?? (own ? "on" : "off");
+                      const locked = !!lock.why;
+                      return (
+                        <td key={pw.key} className="pt-matrix-cell">
+                          <button
+                            type="button"
+                            className="pt-switch"
+                            data-state={state}
+                            disabled={locked}
+                            aria-pressed={state !== "off"}
+                            aria-label={`${pw.label} for ${r.name}`}
+                            title={lock.why ?? (own ? `Turn off ${pw.label} for ${r.name}` : `Give ${r.name} ${pw.label}`)}
+                            onClick={() => flip(r.id, pw.key)}
+                          >
+                            <span />
+                            {locked && state !== "off" && <Icon name="lock" size={11} />}
+                          </button>
+                        </td>
+                      );
+                    })}
+                  </tr>
+                );
+              })}
+              {restricted.map((r) => (
+                <tr key={r.id} className="pt-restricted">
                   <td>
                     <span className="pt-role-cell">
-                      <span className="pt-role-tile" data-tone={i}>
-                        {r.name
-                          .split(" ")
-                          .map((w) => w[0])
-                          .join("")
-                          .slice(0, 2)}
+                      <span className="pt-role-tile" data-tone="r">
+                        <Icon name="lock" size={16} />
                       </span>
                       <span>
                         <b>{r.name}</b>
                         <small>
-                          <Link href={`/portal/members?role=${r.id}`} className="pt-name-link" title={`See everyone who is ${r.name}`}>
-                            {plural(people.length, "member")}
-                          </Link>
-                          {r.id === top.id ? " · Top role" : ""}
+                          <Link href={`/portal/members?role=${r.id}`} className="pt-name-link">
+                            {plural(holders(r.id).length, "member")}
+                          </Link>{" "}
+                          · Restricted
                         </small>
                       </span>
                     </span>
                   </td>
-                  {POWERS.map((pw) => {
-                    const own = (c.grants[r.id] ?? []).includes(pw.key);
-                    const from = r.id === top.id ? null : inheritedFrom(c, r.id, pw.key);
-                    const isTop = r.id === top.id;
-                    const state = isTop ? "top" : own ? "on" : from ? "inherited" : "off";
-                    return (
-                      <td key={pw.key} className="pt-matrix-cell">
-                        <button
-                          type="button"
-                          className="pt-switch"
-                          data-state={state}
-                          disabled={isTop || (!own && !!from)}
-                          aria-pressed={state !== "off"}
-                          aria-label={`${pw.label} for ${r.name}`}
-                          title={
-                            isTop
-                              ? "The top role has every power"
-                              : !own && from
-                                ? `From ${from.name}, which ranks lower. Turn it off there.`
-                                : own
-                                  ? `Turn off ${pw.label} for ${r.name}`
-                                  : `Give ${r.name} ${pw.label}`
-                          }
-                          onClick={() => flip(r.id, pw.key)}
-                        >
-                          <span />
-                          {(isTop || (!own && from)) && <Icon name="lock" size={11} />}
-                        </button>
-                      </td>
-                    );
-                  })}
+                  <td colSpan={c.powers.length} className="pt-muted">
+                    A restricted role holds no powers and can’t post, send or RSVP.
+                  </td>
                 </tr>
-              );
-            })}
-            {restricted.map((r) => (
-              <tr key={r.id} className="pt-restricted">
-                <td>
-                  <span className="pt-role-cell">
-                    <span className="pt-role-tile" data-tone="r">
-                      <Icon name="lock" size={16} />
-                    </span>
-                    <span>
-                      <b>{r.name}</b>
-                      <small>
-                        <Link href={`/portal/members?role=${r.id}`} className="pt-name-link">
-                          {plural(holders(r.id).length, "member")}
-                        </Link>{" "}
-                        · Restricted
-                      </small>
-                    </span>
-                  </span>
-                </td>
-                <td colSpan={POWERS.length} className="pt-muted">
-                  A restricted role holds no powers and can’t post, send or RSVP.
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        <p className="pt-foot-note">
-          Powers flow up: a role can do what it’s given, plus everything the roles under it can do. A locked switch comes from a role below; change it there.
-        </p>
-      </div>
-
-      <aside className="pt-card pt-preview">
-        <h2 className="pt-card-title">See it as a role</h2>
-        <select value={preview} onChange={(e) => setPreview(e.target.value)} aria-label="Role to preview">
-          {ranked.map((r) => (
-            <option key={r.id} value={r.id}>
-              {r.name}
-            </option>
-          ))}
-        </select>
-        <p className="pt-muted">
-          {holders(preview).length ? (
-            <>
-              Held by{" "}
-              {holders(preview)
-                .slice(0, 4)
-                .map((m, k, arr) => (
-                  <span key={m.id}>
-                    <MemberLink id={m.id}>{fullName(m)}</MemberLink>
-                    {k < arr.length - 1 ? ", " : ""}
-                  </span>
-                ))}
-              {holders(preview).length > 4 && (
-                <>
-                  {" "}
-                  and{" "}
-                  <Link href={`/portal/members?role=${preview}`} className="pt-name-link">
-                    {holders(preview).length - 4} more
-                  </Link>
-                </>
-              )}
-            </>
-          ) : (
-            "No one holds this role yet."
-          )}{" "}
-          · can do {can.size} of {POWERS.length}
-        </p>
-        <ul className="pt-can">
-          {POWERS.map((pw) => (
-            <li key={pw.key} data-on={can.has(pw.key)}>
-              <Icon name={can.has(pw.key) ? "check" : "x"} size={16} />
-              <span>
-                <b>{pw.label}</b>
-                <small>{pw.line}</small>
-              </span>
-            </li>
-          ))}
-        </ul>
-      </aside>
-
-      <Modal
-        open={!!admin}
-        onClose={() => setAdmin(null)}
-        title={admin ? `${adminOn ? "Take officer access from" : "Give officer access to"} ${c.roles.find((r) => r.id === admin)?.name}?` : ""}
-        actions={
-          <>
-            <Button kind="ghost" onClick={() => setAdmin(null)}>
-              Cancel
-            </Button>
-            <Button
-              kind={adminOn ? "danger" : "primary"}
-              onClick={() => {
-                if (admin) p.togglePower(admin, "dashboard_access");
-                setAdmin(null);
-              }}
-            >
-              {adminOn ? "Take it away" : "Give officer access"}
-            </Button>
-          </>
-        }
-      >
-        <p>Officer access opens this portal, roles and powers, invite codes and the org’s payouts. Powers flow up, so roles above get it too.</p>
-        {change && (change.gain.length || change.lose.length) ? (
-          <p className="pt-names">
-            {change.gain.length ? `${plural(change.gain.length, "person gets", "people get")} it: ` : `${plural(change.lose.length, "person loses", "people lose")} it: `}
-            {(change.gain.length ? change.gain : change.lose).map(fullName).join(", ")}.
+              ))}
+            </tbody>
+          </table>
+          <p className="pt-foot-note">
+            {c.server.explicit
+              ? "Each role holds only the powers switched on for it. Admin comes with every other power but Payouts. "
+              : "Powers flow up: a role can do what it’s given, plus everything the roles under it can do. Admin comes with every other power. "}
+            A locked switch says why when you point at it. You can change roles ranked below yours.
           </p>
-        ) : (
-          <p>No one’s access changes: everyone in this role already has it from elsewhere.</p>
-        )}
-      </Modal>
-    </div>
+        </div>
+
+        <aside className="pt-card pt-preview">
+          <h2 className="pt-card-title">See it as a role</h2>
+          <select value={preview} onChange={(e) => setPreview(e.target.value)} aria-label="Role to preview">
+            {ranked.map((r) => (
+              <option key={r.id} value={r.id}>
+                {r.name}
+              </option>
+            ))}
+          </select>
+          <p className="pt-muted">
+            {holders(preview).length ? (
+              <>
+                Held by{" "}
+                {holders(preview)
+                  .slice(0, 4)
+                  .map((m, k, arr) => (
+                    <span key={m.id}>
+                      <MemberLink id={m.id}>{fullName(m)}</MemberLink>
+                      {k < arr.length - 1 ? ", " : ""}
+                    </span>
+                  ))}
+                {holders(preview).length > 4 && (
+                  <>
+                    {" "}
+                    and{" "}
+                    <Link href={`/portal/members?role=${preview}`} className="pt-name-link">
+                      {holders(preview).length - 4} more
+                    </Link>
+                  </>
+                )}
+              </>
+            ) : (
+              "No one holds this role yet."
+            )}{" "}
+            · can do {c.powers.filter((pw) => held.has(pw.key)).length} of {c.powers.length}
+          </p>
+          <ul className="pt-can">
+            {c.powers.map((pw) => (
+              <li key={pw.key} data-on={held.has(pw.key)}>
+                <Icon name={held.has(pw.key) ? "check" : "x"} size={16} />
+                <span>
+                  <b>{pw.label}</b>
+                  <small>{pw.line}</small>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </aside>
+
+        <Modal
+          open={!!admin}
+          onClose={() => setAdmin(null)}
+          title={admin ? `${adminOn ? "Take Admin from" : "Give Admin to"} ${c.roles.find((r) => r.id === admin)?.name}?` : ""}
+          actions={
+            <>
+              <Button kind="ghost" onClick={() => setAdmin(null)}>
+                Cancel
+              </Button>
+              <Button
+                kind={adminOn ? "danger" : "primary"}
+                onClick={() => {
+                  if (admin) p.togglePower(admin, ADMIN);
+                  setAdmin(null);
+                }}
+              >
+                {adminOn ? "Take it away" : "Give Admin"}
+              </Button>
+            </>
+          }
+        >
+          <p>
+            Admin opens every section of this portal, roles and powers and invite codes, and comes with every other power
+            {c.server.hardening ? " but Payouts" : ""}.{c.server.explicit ? "" : " Powers flow up, so roles above get it too."}
+          </p>
+          {change && (change.gain.length || change.lose.length) ? (
+            <p className="pt-names">
+              {change.gain.length ? `${plural(change.gain.length, "person gets", "people get")} it: ` : `${plural(change.lose.length, "person loses", "people lose")} it: `}
+              {(change.gain.length ? change.gain : change.lose).map(fullName).join(", ")}.
+            </p>
+          ) : (
+            <p>No one’s access changes: everyone in this role already has it from elsewhere.</p>
+          )}
+        </Modal>
+      </div>
+    </>
   );
 }
 
@@ -280,21 +333,60 @@ function Groups() {
   const [del, setDel] = useState<string | null>(null);
   const roleName = (id: string | null) => (id ? c.roles.find((r) => r.id === id)?.name : null);
   const ranked = [...c.roles].filter((r) => !r.probation).sort((a, b) => a.rank - b.rank);
+  const manage = can(c, "manage_groups");
+  const H = c.server.hardening;
+  const POLICY = { open: "Anyone can join", approval: "Needs an officer’s yes", closed: "Closed" } as const;
+  const requests = (c.groupRequests ?? []).slice().sort((a, b) => a.at - b.at);
+  const memberName = (id: string) => {
+    const m = c.members.find((x) => x.id === id);
+    return m ? fullName(m) : "A member";
+  };
 
   return (
     <>
       <div className="pt-toolbar">
         <p className="pt-muted pt-grow">Groups never grant powers. Members join as many as they like, and @ plus a group’s name reaches everyone in it.</p>
-        <Button kind="primary" icon="plus" onClick={() => setOpen(true)}>
-          New group
-        </Button>
+        {manage && (
+          <Button kind="primary" icon="plus" onClick={() => setOpen(true)}>
+            New group
+          </Button>
+        )}
       </div>
+      {H && manage && requests.length > 0 && (
+        <section className="pt-card" aria-label="Requests to join">
+          <h2 className="pt-card-title">Requests to join</h2>
+          <ul className="pt-mini">
+            {requests.map((rq) => (
+              <li key={rq.id}>
+                <span className="pt-person">
+                  <Avatar name={memberName(rq.memberId)} size={28} />
+                  <span>
+                    <MemberLink id={rq.memberId}>{memberName(rq.memberId)}</MemberLink>
+                    <small>
+                      {c.groups.find((g) => g.id === rq.groupId)?.name ?? "A group"} · asked {ago(rq.at)}
+                    </small>
+                  </span>
+                </span>
+                <span className="pt-row-actions">
+                  <Button kind="ghost" onClick={() => p.reviewGroupRequest(rq.id, false)}>
+                    Deny
+                  </Button>
+                  <Button kind="primary" icon="check" onClick={() => p.reviewGroupRequest(rq.id, true)}>
+                    Approve
+                  </Button>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <div className="pt-table-wrap">
         <table className="pt-table">
           <thead>
             <tr>
               <th>Group</th>
               <th>Who can join</th>
+              {H && <th>Joining</th>}
               <th>Members</th>
               <th className="pt-hide-s">Used by feeds</th>
               <th />
@@ -310,6 +402,21 @@ function Groups() {
                     <b>{g.name}</b>
                   </td>
                   <td>{g.roleId ? <Badge tone="dark">{roleName(g.roleId)} only</Badge> : <span className="pt-muted">Open to everyone</span>}</td>
+                  {H && (
+                    <td>
+                      {manage ? (
+                        <select value={g.joinPolicy ?? "open"} onChange={(e) => p.setJoinPolicy(g.id, e.target.value as "open" | "approval" | "closed")} aria-label={`Who can join ${g.name}`}>
+                          {(["open", "approval", "closed"] as const).map((k) => (
+                            <option key={k} value={k}>
+                              {POLICY[k]}
+                            </option>
+                          ))}
+                        </select>
+                      ) : (
+                        <span className="pt-muted">{POLICY[g.joinPolicy ?? "open"]}</span>
+                      )}
+                    </td>
+                  )}
                   <td>
                     <Link href={`/portal/members?group=${g.id}`} className="pt-pile pt-name-link" title={`See everyone in ${g.name}`}>
                       {people.slice(0, 4).map((m, i) => (
@@ -334,9 +441,11 @@ function Groups() {
                     )}
                   </td>
                   <td className="pt-right">
-                    <Button kind="ghost" onClick={() => setDel(g.id)}>
-                      Delete
-                    </Button>
+                    {manage && (
+                      <Button kind="ghost" onClick={() => setDel(g.id)}>
+                        Delete
+                      </Button>
+                    )}
                   </td>
                 </tr>
               );
@@ -516,40 +625,64 @@ function Codes() {
   const p = usePortal();
   const c = p.chapter;
   const [, tick] = useState(0);
+  const [limits, setLimits] = useState<Record<string, string>>({});
   useEffect(() => {
     const t = window.setInterval(() => tick((n) => n + 1), 30_000);
     return () => window.clearInterval(t);
   }, []);
   const ranked = [...c.roles].sort((a, b) => a.rank - b.rank);
+  const H = c.server.hardening;
+  // A code can't hand out Admin, Change roles, Suspend and remove members or Payouts.
+  const sensitive = (roleId: string) => SENSITIVE.some((k) => rolePowers(c, roleId).has(k));
 
   return (
     <>
-      <p className="pt-muted pt-lead">Whoever joins with a code starts in that role. Codes change every 24 hours; rotate one now if it got out. The top role is handed over in the app, not by code.</p>
+      <p className="pt-muted pt-lead">
+        Whoever joins with a code starts in that role. Codes change every 24 hours; rotate one now if it got out. The top role is handed over on Members, not by code, and roles with Admin, Change roles, Suspend and remove members or Payouts have no code.
+      </p>
       <div className="pt-codes">
         {ranked
           .map((r) => ({ r, code: c.codes.find((x) => x.roleId === r.id) }))
-          .filter((x) => x.code)
-          .map(({ r, code }) => (
-            <div key={r.id} className="pt-code-card">
-              <span className="pt-code-role">{r.name}</span>
-              <b className="pt-code">{code!.code}</b>
-              <span className="pt-muted">Changes in {until(code!.expiresAt)}</span>
-              <div className="pt-code-actions">
-                <Button
-                  icon="copy"
-                  onClick={() => {
-                    navigator.clipboard?.writeText(code!.code).catch(() => {});
-                    p.toast(`${r.name} code copied`);
-                  }}
-                >
-                  Copy
-                </Button>
-                <Button kind="ghost" icon="refresh" onClick={() => p.rotateCode(r.id)}>
-                  Rotate
-                </Button>
+          .filter((x) => x.code && !sensitive(x.r.id) && !isTop(c, x.r.id))
+          .map(({ r, code }) => {
+            const mine = canManageRole(c, r.id);
+            const raw = limits[r.id] ?? "";
+            const max = raw.trim() === "" ? null : Number(raw);
+            const badMax = max !== null && !(Number.isInteger(max) && max >= 1 && max <= 1000);
+            return (
+              <div key={r.id} className="pt-code-card">
+                <span className="pt-code-role">{r.name}</span>
+                <b className="pt-code">{code!.code}</b>
+                <span className="pt-muted">
+                  Changes in {until(code!.expiresAt)}
+                  {H && code!.uses !== undefined ? ` · used ${code!.uses ?? 0}${code!.maxUses ? ` of ${code!.maxUses}` : code!.uses === 1 ? " time" : " times"}` : ""}
+                </span>
+                {H && mine && (
+                  <label className="pt-inline-field">
+                    <span>Max uses</span>
+                    <input inputMode="numeric" value={raw} placeholder="No limit" onChange={(e) => setLimits((x) => ({ ...x, [r.id]: e.target.value.replace(/[^\d]/g, "") }))} aria-label={`Max uses for the next ${r.name} code`} />
+                  </label>
+                )}
+                {badMax && <small className="pt-muted">Choose between 1 and 1,000 uses.</small>}
+                <div className="pt-code-actions">
+                  <Button
+                    icon="copy"
+                    onClick={() => {
+                      navigator.clipboard?.writeText(code!.code).catch(() => {});
+                      p.toast(`${r.name} code copied`);
+                    }}
+                  >
+                    Copy
+                  </Button>
+                  {mine && (
+                    <Button kind="ghost" icon="refresh" disabled={badMax} onClick={() => p.rotateCode(r.id, H ? max : undefined)}>
+                      Rotate
+                    </Button>
+                  )}
+                </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
       </div>
     </>
   );

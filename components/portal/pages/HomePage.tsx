@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { feeFor, fullName, money, owesFee } from "../data";
+import { can, feeFor, fullName, money, owesFee, sections } from "../data";
 import { usePortal } from "../store";
 import { ago, Avatar, Icon, type IconName, PageHead, plural, relDay, time, until, when } from "../ui";
 
-// Home: what needs an officer today. What changed since they last looked, four numbers that open
+// Home: what needs an officer today. What changed since they last looked, the numbers that open
 // the list behind them, then the things waiting on them, what's coming up, and what the other
-// officers did.
+// officers did. Each part shows only when the member's powers cover it, and the waiting counts
+// come from officer_waiting_counts() when the server has it.
 
 const SEEN = "pt-last-seen";
 /** When this browser last opened Home (a per-viewer convenience; null the first time). */
@@ -34,10 +35,8 @@ export default function HomePage() {
   const lastSeen = useLastSeen();
   const [allActivity, setAllActivity] = useState(false);
   const me = chapter.members.find((m) => m.id === chapter.meId)!;
-  const name = (id: string) => {
-    const m = chapter.members.find((x) => x.id === id);
-    return m ? fullName(m) : "A member";
-  };
+  const see = sections(chapter);
+  const w = chapter.waiting;
 
   // Membership fees: collected vs due, and who is overdue.
   let due = 0;
@@ -68,21 +67,24 @@ export default function HomePage() {
     ? Math.round((last.rsvps.filter((r) => r.attendance === "present" || r.attendance === "late").length / Math.max(1, last.rsvps.length)) * 100)
     : null;
   const upcoming = chapter.events.filter((e) => e.startsAt >= now).sort((a, b) => a.startsAt - b.startsAt).slice(0, 4);
-  const unreviewed = chapter.security.filter((s) => !s.reviewed);
-  const expiring = chapter.codes.filter((c) => c.expiresAt - now < 6 * 3_600_000);
+  const unreviewed = w ? (w.screenshots ?? 0) + (w.recordings ?? 0) + (w.exports ?? 0) : chapter.security.filter((s) => !s.reviewed).length;
+  const excusesWaiting = w ? (w.excuses ?? 0) : pending.length;
+  const plansWaiting = w?.plan_requests ?? 0;
+  const groupAsks = w ? (w.group_requests ?? 0) : (chapter.groupRequests ?? []).length;
+  const expiring = see.roles ? chapter.codes.filter((c) => c.expiresAt - now < 6 * 3_600_000) : [];
   const roleName = (id: string) => chapter.roles.find((r) => r.id === id)?.name ?? "";
 
   // What changed since this browser last opened Home (or in the last day, the first time).
   const since = lastSeen ?? now - 86_400_000;
-  const paidSince = chapter.fees.flatMap((f) => f.payments.filter((x) => x.at > since));
-  const excusesSince = chapter.events.flatMap((e) => e.rsvps.filter((r) => r.excuse && r.excuse.at > since));
-  const securitySince = chapter.security.filter((x) => x.at > since);
+  const paidSince = see.fees ? chapter.fees.flatMap((f) => f.payments.filter((x) => x.at > since)) : [];
+  const excusesSince = see.vouchers ? chapter.events.flatMap((e) => e.rsvps.filter((r) => r.excuse && r.excuse.at > since)) : [];
+  const securitySince = see.security ? chapter.security.filter((x) => x.at > since) : [];
   const othersSince = chapter.activity.filter((a) => a.at > since && a.who !== fullName(me));
-  const joinedSince = chapter.members.filter((m) => new Date(`${m.joined}T12:00:00`).getTime() > since);
+  const joinedSince = see.members ? chapter.members.filter((m) => new Date(`${m.joined}T12:00:00`).getTime() > since) : [];
   const changes: { text: string; href: string }[] = [
     paidSince.length ? { text: `${plural(paidSince.length, "payment")} (${money(paidSince.reduce((a, b) => a + b.cents, 0))})`, href: "/portal/vouchers" } : null,
     excusesSince.length ? { text: `${plural(excusesSince.length, "new excuse")}`, href: "/portal/events?tab=excuses" } : null,
-    securitySince.length ? { text: `${plural(securitySince.length, "screenshot or recording", "screenshots or recordings")}`, href: "/portal/security" } : null,
+    securitySince.length ? { text: `${plural(securitySince.length, "security event")}`, href: "/portal/security" } : null,
     joinedSince.length ? { text: `${plural(joinedSince.length, "new member")}`, href: "/portal/members?sort=joined" } : null,
     othersSince.length ? { text: `${plural(othersSince.length, "change")} by other officers`, href: "#activity" } : null,
   ].filter((x): x is { text: string; href: string } => !!x);
@@ -91,12 +93,12 @@ export default function HomePage() {
   const greet = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
 
   const needs: { icon: IconName; text: React.ReactNode; href: string; cta: string; tone?: "bad" }[] = [];
-  if (pending.length)
+  if (see.vouchers && excusesWaiting)
     needs.push({
       icon: "events",
       text: (
         <>
-          <b>{plural(pending.length, "excuse")}</b> waiting:{" "}
+          <b>{plural(excusesWaiting, "excuse")}</b> waiting{byEvent.length ? ": " : ""}
           {byEvent
             .slice(0, 2)
             .map((x) => `${x.n} for ${x.e.title} ${relDay(x.e.startsAt)}`)
@@ -107,7 +109,18 @@ export default function HomePage() {
       href: "/portal/events?tab=excuses",
       cta: "Review",
     });
-  if (overdue.size)
+  if (see.vouchers && plansWaiting)
+    needs.push({
+      icon: "fees",
+      text: (
+        <>
+          <b>{plural(plansWaiting, "payment plan")}</b> waiting for an answer
+        </>
+      ),
+      href: "/portal/vouchers",
+      cta: "See them",
+    });
+  if (see.fees && overdue.size)
     needs.push({
       icon: "fees",
       text: (
@@ -119,28 +132,12 @@ export default function HomePage() {
       cta: "See who",
       tone: "bad",
     });
-  const pollsDue = chapter.polls.filter((p) => p.required && !p.closed && p.closesAt !== null && p.closesAt > now);
-  if (pollsDue.length) {
-    const p0 = pollsDue[0];
-    const did = new Set(p0.options.flatMap((o) => o.voterIds));
-    const left = chapter.members.filter((m) => !m.suspended && (p0.audienceRoles.length === 0 || p0.audienceRoles.includes(m.roleId)) && !did.has(m.id)).length;
-    needs.push({
-      icon: "poll",
-      text: (
-        <>
-          <b>{left} members</b> haven’t voted on “{p0.question}”, which is required and closes {when(p0.closesAt!, { weekday: "short" })}
-        </>
-      ),
-      href: `/portal/polls?p=${p0.id}`,
-      cta: "See who",
-    });
-  }
-  if (unreviewed.length)
+  if (see.security && unreviewed)
     needs.push({
       icon: "security",
       text: (
         <>
-          <b>{unreviewed.length} screenshots or recordings</b> on secure spaces haven’t been reviewed
+          <b>{plural(unreviewed, "security event")}</b> on secure spaces {unreviewed === 1 ? "hasn’t" : "haven’t"} been reviewed
         </>
       ),
       href: "/portal/security",
@@ -158,6 +155,17 @@ export default function HomePage() {
       ),
       href: "/portal/roles?tab=codes",
       cta: "Codes",
+    });
+  if (see.roles && can(chapter, "manage_groups") && groupAsks)
+    needs.push({
+      icon: "members",
+      text: (
+        <>
+          <b>{plural(groupAsks, "request")}</b> to join a group
+        </>
+      ),
+      href: "/portal/roles?tab=groups",
+      cta: "Review",
     });
 
   return (
@@ -182,7 +190,9 @@ export default function HomePage() {
         </p>
       )}
 
+      {(see.fees || see.vouchers || see.events) && (
       <section className="pt-stats" aria-label="At a glance">
+        {see.fees && (
         <Link href="/portal/vouchers" className="pt-stat">
           <span className="pt-stat-label">Membership fees collected</span>
           <b className="pt-stat-num">{money(collected)}</b>
@@ -191,19 +201,24 @@ export default function HomePage() {
             <span style={{ width: `${Math.round((collected / Math.max(1, due)) * 100)}%` }} />
           </span>
         </Link>
+        )}
+        {see.fees && (
         <Link href="/portal/vouchers?show=overdue" className="pt-stat" data-tone={overdue.size ? "bad" : undefined}>
           <span className="pt-stat-label">Overdue</span>
           <b className="pt-stat-num">{overdue.size}</b>
           <span className="pt-stat-line">{overdue.size ? `members owe ${money(overdueCents)}` : "Everyone is paid up"}</span>
         </Link>
+        )}
+        {see.vouchers && (
         <Link href="/portal/events?tab=excuses" className="pt-stat">
           <span className="pt-stat-label">Excuses waiting</span>
-          <b className="pt-stat-num">{pending.length}</b>
+          <b className="pt-stat-num">{excusesWaiting}</b>
           <span className="pt-stat-line">
             {byEvent.length ? `${byEvent[0].n} for ${byEvent[0].e.title} ${relDay(byEvent[0].e.startsAt)}` : "None waiting"}
           </span>
         </Link>
-        {last && (
+        )}
+        {see.events && last && (
           <Link href={`/portal/events?event=${last.id}`} className="pt-stat">
             <span className="pt-stat-label">Last {last.title}</span>
             <b className="pt-stat-num">{lastRate}%</b>
@@ -213,6 +228,7 @@ export default function HomePage() {
           </Link>
         )}
       </section>
+      )}
 
       <div className="pt-cols">
         <section className="pt-card">
@@ -236,6 +252,7 @@ export default function HomePage() {
           )}
         </section>
 
+        {see.events && (
         <section className="pt-card">
           <h2 className="pt-card-title">Coming up</h2>
           <ul className="pt-list">
@@ -270,8 +287,10 @@ export default function HomePage() {
             })}
           </ul>
         </section>
+        )}
       </div>
 
+      {chapter.activity.length > 0 && (
       <section className="pt-card" id="activity">
         <h2 className="pt-card-title">What officers did</h2>
         <ul className="pt-list">
@@ -292,6 +311,7 @@ export default function HomePage() {
           </button>
         )}
       </section>
+      )}
     </div>
   );
 }

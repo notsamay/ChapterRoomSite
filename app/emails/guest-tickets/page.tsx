@@ -37,7 +37,7 @@ export default function GuestTicketsEmailPreview() {
       <div style={{ maxWidth: 640, margin: "0 auto", padding: "0 16px", fontFamily: "Commissioner, system-ui, sans-serif", color: "#273043" }}>
         <p style={{ margin: "0 0 4px", fontSize: 13, color: "#4e7a54", fontWeight: 600 }}>Email preview · sample values</p>
         <p style={{ margin: 0, fontSize: 15 }}>
-          <strong style={{ color: "#123a2e" }}>Chapter Room Tickets</strong> &lt;tickets@joinchapterroom.com&gt; · Reply-To: {SAMPLE.org}
+          <strong style={{ color: "#123a2e" }}>Chapter Room</strong> &lt;outreach@joinchapterroom.com&gt;
         </p>
         <p style={{ margin: "2px 0 16px", fontSize: 15, color: "#123a2e", fontWeight: 600 }}>Your tickets for {SAMPLE.event_title}</p>
       </div>

@@ -70,7 +70,7 @@ const money = (cents: number) =>
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type StripeJs = any;
 let stripeScript: Promise<void> | null = null;
-function loadStripeJs(): Promise<void> {
+export function loadStripeJs(): Promise<void> {
   if (!stripeScript) {
     stripeScript = new Promise((resolve, reject) => {
       const s = document.createElement("script");
@@ -86,6 +86,55 @@ function loadStripeJs(): Promise<void> {
   }
   return stripeScript;
 }
+
+// Stripe’s form in the site’s clothes: Commissioner, deep green, the site’s field shape. Shared with
+// the guest ticket page so every card form on the site looks the same.
+export const stripeLook = {
+  fonts: [
+    {
+      cssSrc:
+        "https://fonts.googleapis.com/css2?family=Commissioner:wght@400;500;600&display=swap",
+    },
+  ],
+  appearance: {
+    theme: "stripe",
+    variables: {
+      colorPrimary: "#123a2e",
+      colorText: "#123a2e",
+      colorTextSecondary: "#273043",
+      colorDanger: "#e0736b",
+      colorBackground: "#ffffff",
+      borderRadius: "12px",
+      fontFamily: "Commissioner, -apple-system, system-ui, sans-serif",
+      fontSizeBase: "16px",
+      spacingUnit: "4px",
+    },
+    rules: {
+      ".Input": {
+        border: "1px solid rgba(18, 58, 46, 0.18)",
+        boxShadow: "none",
+        padding: "13px 14px",
+      },
+      ".Input:focus": {
+        border: "1px solid #4e7a54",
+        boxShadow: "0 0 0 3px rgba(78, 122, 84, 0.18)",
+      },
+      ".Label": {
+        fontWeight: "600",
+        fontSize: "14px",
+        color: "#273043",
+      },
+      ".Tab": {
+        border: "1px solid rgba(18, 58, 46, 0.18)",
+        boxShadow: "none",
+      },
+      ".Tab--selected": {
+        borderColor: "#123a2e",
+        boxShadow: "0 0 0 1px #123a2e",
+      },
+    },
+  },
+};
 
 // On a phone the order folds into one row with the total, as checkouts do; tapping it opens the
 // details. On a computer the row is hidden and the details sit on the left.
@@ -187,51 +236,7 @@ export default function PayLink({ token }: { token: string }) {
         stripe.current = (window as any).Stripe(info.publishable_key);
         elements.current = stripe.current.elements({
           clientSecret: info.client_secret,
-          // Stripe's form in the site's clothes: Commissioner, deep green, the site's field shape.
-          fonts: [
-            {
-              cssSrc:
-                "https://fonts.googleapis.com/css2?family=Commissioner:wght@400;500;600&display=swap",
-            },
-          ],
-          appearance: {
-            theme: "stripe",
-            variables: {
-              colorPrimary: "#123a2e",
-              colorText: "#123a2e",
-              colorTextSecondary: "#273043",
-              colorDanger: "#e0736b",
-              colorBackground: "#ffffff",
-              borderRadius: "12px",
-              fontFamily: "Commissioner, -apple-system, system-ui, sans-serif",
-              fontSizeBase: "16px",
-              spacingUnit: "4px",
-            },
-            rules: {
-              ".Input": {
-                border: "1px solid rgba(18, 58, 46, 0.18)",
-                boxShadow: "none",
-                padding: "13px 14px",
-              },
-              ".Input:focus": {
-                border: "1px solid #4e7a54",
-                boxShadow: "0 0 0 3px rgba(78, 122, 84, 0.18)",
-              },
-              ".Label": {
-                fontWeight: "600",
-                fontSize: "14px",
-                color: "#273043",
-              },
-              ".Tab": {
-                border: "1px solid rgba(18, 58, 46, 0.18)",
-                boxShadow: "none",
-              },
-              ".Tab--selected": {
-                borderColor: "#123a2e",
-                boxShadow: "0 0 0 1px #123a2e",
-              },
-            },
-          },
+          ...stripeLook,
         });
         const card = elements.current.create("payment");
         card.on("ready", () => live && setCardReady(true));
@@ -365,7 +370,7 @@ export default function PayLink({ token }: { token: string }) {
         <a className="cr-pay-logo" href="/" aria-label="Chapter Room">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src="/kit/lockup-on-emerald.png"
+            src="/kit/lockup-on-ivory.png"
             alt="Chapter Room"
             width={480}
             height={74}

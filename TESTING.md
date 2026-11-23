@@ -40,6 +40,17 @@ Run all of these before you commit. Stop and fix at the first one that fails.
 - A security log entry opens the captured screen, and Mark reviewed works.
 - The theme choice is remembered.
 - Phones get the computers-only note instead of the portal.
+- The roles grid shows the app’s ten powers, and a role with Admin shows the rest as “Comes with Admin”.
+- An open Medium poll shows only how many voted; an anonymous poll names no one, in the page or its CSV.
+- Role pickers never offer the top role or a role above yours; Suspend leaves out you and the top-role holder.
+- A required voucher lists only the people on it.
+
+**Portal against a fake Supabase (`e2e/portal-live.spec.ts`):**
+- Runs on its own build on port 3211 (the sample is on 3210), pointed at `https://e2e-fake.supabase.co`.
+- `e2e/fixtures/backend.ts` answers every table, function and storage call inside the browser from the fixture org in `e2e/fixtures/org.ts`, and records what was sent.
+- Each test plants a signed-in session for one fixture member.
+- A select naming a column a migration removed (or one a migration hasn’t added yet) gets a 400, as the real database answers.
+- Covers the three access states, and checks the select lists and function calls the portal sends, the server’s waiting counts, and that a refusal is shown and the real state comes back.
 
 ## 3. Adding tests
 
@@ -74,7 +85,7 @@ The automated tests use sample data. To check live mode by hand:
 ## 5. Rules for any change
 
 1. **Database:**
-   - Changes to the Supabase database (tables, policies, functions, storage rules) are made only by Liam.
+   - Changes to the Supabase database (tables, policies, functions, storage rules, migrations) are Samay's responsibility, and only Samay runs them.
    - Code may call the app's existing functions; it must not need new ones without asking.
    - Only the publishable key ever goes in the site, never the secret or service-role key.
 2. **Merge before writing:**

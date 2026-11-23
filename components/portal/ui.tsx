@@ -64,6 +64,22 @@ export function PageHead({ title, sub, children }: { title: string; sub?: ReactN
   );
 }
 
+/**
+ * A page the signed-in member's powers don't cover: a short note instead of the page. The nav hides
+ * these; this is for someone who follows a link. The functions behind the page refuse anyway.
+ */
+export function Gate({ allowed, title, needs, children }: { allowed: boolean; title: string; needs: string; children: ReactNode }) {
+  if (allowed) return <>{children}</>;
+  return (
+    <div className="pt-page">
+      <PageHead title={title} sub={`This part of the portal needs ${needs}. If your role should have it, ask an officer to turn it on in the app.`} />
+      <Link href="/portal" className="pt-btn pt-gate-back" data-kind="plain">
+        <Icon name="back" size={18} /> Home
+      </Link>
+    </div>
+  );
+}
+
 export function Button({
   children,
   onClick,
