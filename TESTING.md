@@ -37,7 +37,7 @@ Run all of these before you commit. Stop and fix at the first one that fails.
 - Support, privacy and terms load.
 - The cover shows two phones from the 3D model with nothing floating over them, and the recordings play inside the 3D frame.
 - The big phones stand on a still reflection (no live mirror, no blend), recordings play only while on screen, and the setup ring rests until its section is on screen.
-- The cover's two phones turn gently towards the pointer (the front one more), and settle back when it leaves.
+- The cover's two phones turn gently towards the pointer while it is over them (the front one more), and settle back when it moves off them.
 - On a fresh visit, the opening screen writes the logo on the way the app's splash does (castle, then "chapter room" in the pen's order), on the green grounds' grain.
 - Every home page section after the cover starts with an eyebrow.
 - Terms and Privacy read like the company documents: the running header, particulars with the last-updated date, the notice, “Section 1” headings, and contents links that all land.

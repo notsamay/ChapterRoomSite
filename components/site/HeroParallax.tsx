@@ -3,13 +3,14 @@
 import { useEffect } from "react";
 
 /**
- * The cover's two phones respond to you. They drift a little as the page scrolls, and they turn
- * gently towards the pointer: the front one more than the one behind it, so the pair has depth.
+ * The cover's two phones respond to you. They drift a little as the page scrolls, and while the
+ * pointer is over them they turn gently towards it: the front one more than the one behind it,
+ * so the pair has depth.
  * On a touch screen, pressing on the phones and moving sideways does the same, and they settle
  * back when you let go.
  *
  * This writes three CSS variables on their stage and the stylesheet does the rest: --sy (the
- * scroll, px) and --px, --py (where the pointer is, -1 to 1 across the cover). It only listens
+ * scroll, px) and --px, --py (where the pointer is over the phones, -1 to 1). It only listens
  * while the cover is on or near the screen, only animates while the phones are still moving, and
  * writes to the stage (two phones) instead of the whole cover. Off for reduced motion.
  */
@@ -51,12 +52,13 @@ export default function HeroParallax() {
       if (!tiltRaf) tiltRaf = requestAnimationFrame(step);
     };
     const rest = () => aim(0, 0);
-    // A mouse anywhere over the cover; measured from the middle of the phones.
+    // A mouse over the phones themselves; measured from the middle of the pair. Off the phones,
+    // they settle back.
     const onMove = (e: PointerEvent) => {
       if (e.pointerType !== "mouse") return;
+      if (!(e.target as Element | null)?.closest?.(".cr-hero-phone")) return rest();
       const r = stage.getBoundingClientRect();
-      const h = hero.getBoundingClientRect();
-      aim((e.clientX - (r.left + r.width / 2)) / (h.width / 2), (e.clientY - (r.top + r.height / 2)) / (h.height / 2));
+      aim((e.clientX - (r.left + r.width / 2)) / (r.width / 2), (e.clientY - (r.top + r.height / 2)) / (r.height / 2));
     };
     // A finger on the phones: sideways turns them (the page still scrolls up and down).
     let touching = false;
@@ -83,8 +85,8 @@ export default function HeroParallax() {
     const listen = (on: boolean) => {
       const m = on ? "addEventListener" : "removeEventListener";
       window[m]("scroll", onScroll, { passive: true } as AddEventListenerOptions);
-      hero[m]("pointermove", onMove as EventListener);
-      hero[m]("pointerleave", onLeave as EventListener);
+      stage[m]("pointermove", onMove as EventListener);
+      stage[m]("pointerleave", onLeave as EventListener);
       stage[m]("pointerdown", onDown as EventListener);
       stage[m]("pointermove", onTouchMove as EventListener);
       window[m]("pointerup", onUp);

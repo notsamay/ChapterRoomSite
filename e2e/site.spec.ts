@@ -108,7 +108,7 @@ test.describe("marketing site", () => {
     await expect.poll(() => frame.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth)).toBe(700);
   });
 
-  test("the cover's phones turn towards the pointer, the front one more", async ({ page, isMobile }) => {
+  test("the cover's phones turn towards the pointer while it is over them, the front one more", async ({ page, isMobile }) => {
     test.skip(isMobile, "a mouse; on a phone, a finger on the phones does it");
     await page.goto("/");
     const stage = page.locator(".cr-hero-stage");
@@ -121,16 +121,25 @@ test.describe("marketing site", () => {
       });
     expect(await angle(front)).toBeLessThan(0.01);
     const box = (await stage.boundingBox())!;
-    // Keep moving until the page has loaded its script and the phones have eased round.
+    // Beside the phones (over the words): nothing moves.
+    await page.mouse.move(40, box.y + box.height / 2, { steps: 4 });
+    await page.waitForTimeout(600);
+    expect(await angle(front)).toBeLessThan(0.01);
+    // Over the right edge of the phone behind. Keep moving until the page has loaded its script and
+    // the phones have eased round.
+    const phone = (await page.locator('.cr-hero-phone[data-side="back"]').boundingBox())!;
     let wiggle = 0;
     await expect
       .poll(async () => {
-        await page.mouse.move(Math.min(page.viewportSize()!.width - 8, box.x + box.width) - (wiggle++ % 2), box.y + box.height / 2);
+        await page.mouse.move(phone.x + phone.width * 0.9 - (wiggle++ % 2), phone.y + phone.height / 2);
         return angle(front);
       })
-      .toBeGreaterThan(1);
+      .toBeGreaterThan(0.5);
     expect(await angle(front)).toBeGreaterThan(await angle(back));
     expect(await angle(front)).toBeLessThanOrEqual(7);
+    // Off them again: they settle back.
+    await page.mouse.move(40, box.y + box.height / 2, { steps: 4 });
+    await expect.poll(() => angle(front)).toBeLessThan(0.05);
   });
 
   test("the big phones stand on a still reflection, with no live mirror or blend", async ({ page, isMobile }) => {
