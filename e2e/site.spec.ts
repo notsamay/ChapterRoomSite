@@ -108,6 +108,31 @@ test.describe("marketing site", () => {
     await expect.poll(() => frame.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth)).toBe(700);
   });
 
+  test("the cover's phones turn towards the pointer, the front one more", async ({ page, isMobile }) => {
+    test.skip(isMobile, "a mouse; on a phone, a finger on the phones does it");
+    await page.goto("/");
+    const stage = page.locator(".cr-hero-stage");
+    const front = page.locator('.cr-hero-phone[data-side="front"] img');
+    const back = page.locator('.cr-hero-phone[data-side="back"] img');
+    const angle = (el: typeof front) =>
+      el.evaluate((img) => {
+        const m = new DOMMatrix(getComputedStyle(img).transform);
+        return Math.abs((Math.atan2(-m.m13, m.m11) * 180) / Math.PI);
+      });
+    expect(await angle(front)).toBeLessThan(0.01);
+    const box = (await stage.boundingBox())!;
+    // Keep moving until the page has loaded its script and the phones have eased round.
+    let wiggle = 0;
+    await expect
+      .poll(async () => {
+        await page.mouse.move(Math.min(page.viewportSize()!.width - 8, box.x + box.width) - (wiggle++ % 2), box.y + box.height / 2);
+        return angle(front);
+      })
+      .toBeGreaterThan(1);
+    expect(await angle(front)).toBeGreaterThan(await angle(back));
+    expect(await angle(front)).toBeLessThanOrEqual(7);
+  });
+
   test("the big phones stand on a still reflection, with no live mirror or blend", async ({ page, isMobile }) => {
     await page.goto("/");
     const floor = page.locator("#features .cr-phone-floor");
@@ -265,4 +290,29 @@ test.describe("pay link page", () => {
       await expect(page.getByRole("button", { name: /^Pay / })).toHaveCount(0);
     });
   }
+});
+
+test.describe("opening screen", () => {
+  test("writes the logo on as the app does, on the green grounds' grain", async ({ page }) => {
+    const { assertClean } = watchErrors(page);
+    // A fresh visit (no referrer from the site), so the opening screen plays.
+    await page.goto("/");
+    const splash = page.locator(".cr-splash");
+    await expect(splash.locator("canvas.cr-splash-logo")).toHaveCount(1);
+    await expect(splash.locator(".cr-splash-ground")).toHaveCSS("background-image", /grain-soft\.png/);
+    // The script sized the canvas for the screen and drew the finished logo by the end.
+    await expect.poll(() => splash.locator("canvas").evaluate((c: HTMLCanvasElement) => c.width)).not.toBe(600);
+    const lit = () =>
+      splash.locator("canvas").evaluate((c: HTMLCanvasElement) => {
+        const d = c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data;
+        let n = 0;
+        for (let i = 3; i < d.length; i += 4) if (d[i] > 128) n++;
+        return n / (c.width * c.height);
+      });
+    await expect.poll(lit).toBeGreaterThan(0.1);
+    // Then it goes, and the page is there.
+    await expect(splash).toBeHidden({ timeout: 4000 });
+    await expect(page.locator("h1")).toBeVisible();
+    assertClean();
+  });
 });

@@ -587,8 +587,15 @@
   --w0: clamp(264px, 40vw, 520px);
   --lx: calc(16px + max(0px, (100% - 1152px) / 2) + 23px); --ly: 32px; --lw: 155.68px;
   animation: cr-splash-done 0s linear 1.95s both; }
-/* Flat emerald, because the logo carries the gradient. */
-.cr-splash-ground { position: absolute; inset: 0; background: #123a2e; animation: cr-splash-ground 0.6s ease 1.33s both; }
+/* The same ground as the cover and the page's green sections: the grain, the soft light from the
+   top and the fall to near-black, so the splash clears onto a page that looks the same. */
+.cr-splash-ground { position: absolute; inset: 0; background-color: var(--k-deep, #123a2e);
+  background-image:
+    url(/kit/grain-soft.png),
+    radial-gradient(60% 34% at 50% 0%, rgba(47, 90, 71, 0.5), rgba(47, 90, 71, 0) 100%),
+    linear-gradient(180deg, #1f3d31 0%, #0c1913 70%, #030605 100%);
+  background-size: 128px 128px, 100% 100%, 100% 100%;
+  background-blend-mode: soft-light, normal, normal; animation: cr-splash-ground 0.6s ease 1.33s both; }
 .cr-splash-logo { position: absolute; display: block; height: auto; max-width: none;
   animation: cr-splash-fly 0.65s cubic-bezier(0.7, 0, 0.2, 1) 1.3s both; }
 @keyframes cr-splash-fly {
@@ -1306,10 +1313,11 @@ html:not([data-splash="skip"]) .cr-splash ~ main .cr-cover-phone[data-side="r"] 
 .cr-site .cr-eyebrow { margin: 0 0 -10px; font-family: var(--font-commissioner), Commissioner, sans-serif; font-weight: 600; font-size: 13px; line-height: 1.3;
   letter-spacing: 0.3em; text-transform: uppercase; color: var(--eyebrow, #87a787); }
 .cr-site .cr-h2, .cr-site .cr-hero-title { font-weight: 900; letter-spacing: -0.012em; color: var(--h); }
-/* Cream lines carry the logo's light: cream at the top of each line, falling to the logo's grey. */
+/* Cream lines carry the logo's gradient, as the brand kit sets it: cream through the top third of
+   each line, falling to the logo's grey (#C2C2C2) at its foot. */
 .cr-site .cr-g-emerald .cr-l1, .cr-site .cr-g-black .cr-l1, .cr-site .cr-hero .cr-l1 {
   color: transparent; -webkit-background-clip: text; background-clip: text;
-  background-image: linear-gradient(180deg, #f6f2e9 38%, #c2c2c2 150%); background-size: 100% var(--lh, 1.02em); background-repeat: repeat-y;
+  background-image: linear-gradient(180deg, #f6f2e9 0%, #f6f2e9 30%, #e2dfda 64%, #c2c2c2 100%); background-size: 100% var(--lh, 1.02em); background-repeat: repeat-y;
 }
 .cr-site .cr-hero .cr-l1 { --lh: 0.98em; }
 .cr-site .cr-l2 { color: var(--acc); }
@@ -1519,10 +1527,16 @@ html:not([data-splash="skip"]) .cr-splash ~ main .cr-cover .cr-eyebrow { animati
 /* The pair is centred in the stage: the front phone is 94% of its height, the back one 80%, and
    the back one tucks 22% of its width behind the front one. */
 .cr-site .cr-hero-phone[data-side="front"] { z-index: 2; height: 94cqh; top: 3cqh; left: calc(50cqw - 37.65cqh); animation-delay: 0.12s;
-  translate: 0 calc(var(--sy, 0px) * -0.04); }
+  translate: calc(var(--px, 0) * 12px) calc(var(--sy, 0px) * -0.04 + var(--py, 0) * 8px); }
 .cr-site .cr-hero-phone[data-side="back"] { z-index: 1; height: 80cqh; top: 8cqh; left: calc(50cqw - 0.87cqh); animation-delay: 0.24s;
-  translate: 0 calc(var(--sy, 0px) * -0.02); }
+  translate: calc(var(--px, 0) * -6px) calc(var(--sy, 0px) * -0.02 + var(--py, 0) * -4px); }
 .cr-site .cr-hero-phone[data-side="back"] img { filter: brightness(0.85); }
+/* They turn gently towards the pointer (HeroParallax writes --px and --py, -1 to 1): the front
+   phone up to 7 degrees, the one behind it less, so the pair has depth. Never steep. */
+.cr-site .cr-hero-phone { perspective: 1800px; }
+.cr-site .cr-hero-phone[data-side="front"] img { transform: rotateY(calc(var(--px, 0) * 7deg)) rotateX(calc(var(--py, 0) * -4deg)); }
+.cr-site .cr-hero-phone[data-side="back"] img { transform: rotateY(calc(var(--px, 0) * 4deg)) rotateX(calc(var(--py, 0) * -2.5deg)); }
+@media (max-width: 760px) { .cr-hero-stage { touch-action: pan-y; } }
 @media (min-width: 761px) {
   .cr-site .cr-hero-phone img { -webkit-box-reflect: below 2px linear-gradient(to bottom, transparent 90%, rgba(255, 255, 255, 0.16)); }
 }

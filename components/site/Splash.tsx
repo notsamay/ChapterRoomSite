@@ -11,10 +11,14 @@ let played = false;
 const SKIP = `try{var n=performance.getEntriesByType("navigation")[0];if(n&&n.type!=="reload"&&document.referrer&&new URL(document.referrer).origin===location.origin)document.documentElement.setAttribute("data-splash","skip")}catch(e){}`;
 
 /**
- * The opening screen: the logo writes itself on in the middle of an emerald screen, then flies
- * up into the nav's logo as the page appears. It is all CSS (see "Splash" in site.css), so it runs
- * from the first paint without waiting for JavaScript. The page underneath is in the HTML the whole
- * time, so search engines and screen readers get it as normal. Skipped for reduced motion.
+ * The opening screen: the logo writes itself on in the middle of an emerald screen (with the
+ * green grounds' grain), then flies up into the nav's logo as the page appears. The timeline is
+ * CSS (see "Splash" in site.css), so it runs from the first paint. The write-on is the app's own
+ * (Dec 2026): the castle settles in, then "chapter room" is written in the pen's order. A small
+ * script draws it on a canvas from the app's data (/kit/splash-writeon.js), timed against the
+ * splash's CSS clock. Without JavaScript, the older animated logo shows instead. The page
+ * underneath is in the HTML the whole time, so search engines and screen readers get it as normal.
+ * Skipped for reduced motion.
  */
 export default function Splash() {
   const [show] = useState(() => !played);
@@ -28,9 +32,16 @@ export default function Splash() {
       <script dangerouslySetInnerHTML={{ __html: SKIP }} />
       <div className="cr-splash" aria-hidden="true">
         <div className="cr-splash-ground" />
-        {/* The write-on is animated inside the SVG itself, plays once and ends on the static logo. */}
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img className="cr-splash-logo" src="/kit/logo-draw.svg" alt="" width={600} height={92} />
+        <link rel="preload" as="image" href="/kit/splash-writeon-times.png" />
+        {/* The script sizes the canvas to the screen before React loads; that's expected. */}
+        <canvas className="cr-splash-logo" width={600} height={92} suppressHydrationWarning />
+        <noscript>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img className="cr-splash-logo" src="/kit/logo-draw.svg" alt="" width={600} height={92} />
+        </noscript>
+        {/* Static, author-controlled script from /public. */}
+        {/* eslint-disable-next-line @next/next/no-sync-scripts */}
+        <script src="/kit/splash-writeon.js" async />
       </div>
     </>
   );
