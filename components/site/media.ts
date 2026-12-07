@@ -1,5 +1,8 @@
-// Real recordings of the app, made in its demo harness on the sample chapter (Acacia Wisconsin).
-// Every clip lives in /public/media with a poster frame of the same name.
+// Real recordings of the app, made in its demo harness. The newer ones (groupChat, eventCheckin,
+// activities, createEvent, feePlan, guestSales, adminView, maxChat, excuseSwipe) are from the current
+// build, on the demo org Lakeshore Debate Society, and are the ones the home page uses. The older
+// clips show an earlier demo chapter (its real name, "dues" and Greek-life words on screen), so keep
+// them off the page. Every clip lives in /public/media with a poster frame of the same name.
 
 export type Clip = { src: string; poster: string };
 
@@ -33,6 +36,15 @@ export const CLIPS = {
   tilePowers: clip("tile-powers"),
   tileReports: clip("tile-reports"),
   tilePaid: clip("tile-paid"),
+  eventCheckin: clip("event-checkin"),
+  activities: clip("activities"),
+  feePlan: clip("fee-plan"),
+  guestSales: clip("guest-sales"),
+  maxChat: clip("max-chat"),
+  excuseSwipe: clip("excuse-swipe"),
+  groupChat: clip("group-chat"),
+  createEvent: clip("create-event"),
+  adminView: clip("admin-view"),
 } satisfies Record<string, Clip>;
 
 export const STILLS = {

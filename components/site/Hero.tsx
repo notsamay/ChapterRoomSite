@@ -1,44 +1,51 @@
 import HeroParallax from "./HeroParallax";
-import Phone from "./Phone";
 import Title from "./Title";
-import { CLIPS } from "./media";
 
 /**
- * The hero is the cover, kept simple: the headline and the buttons centred at the top, and three
- * phones playing real recordings rising from the bottom edge. It sits on a deeper ground than any
- * other page (emerald into black), so it reads as the front page.
+ * The cover, built like the best product sites: the words on the left (the two-tone headline, one
+ * line under it, one button, a short note), and the product on the right,
+ * filling the first screen: Activities from the 3D model in front, and a chat behind it turned the
+ * other way (as in the brand graphics). Both are renders of the 3D model with real screens. Nothing
+ * floats over them.
  */
 export default function Hero() {
   return (
     <section id="top" className="cr-hero cr-cover cr-g-emerald">
-      <div className="cr-cover-in">
-        <Title as="h1" className="cr-hero-title" text="run your whole org / from one place." />
-        <p className="cr-hero-lead">
-          Chats, events with location check-in, membership fees with payment plans, excuses, feeds and albums. Built for
-          every student org.
-        </p>
-        <div className="cr-hero-actions">
-          <a href="#join" className="cr-btn">
-            <span className="cr-only-desk">Get the app</span>
-            <span className="cr-only-phone">Join the waiting room</span>
-          </a>
-          <a href="#features" className="cr-link">
-            See how it works
-          </a>
+      <div className="cr-hero-grid">
+        <div className="cr-hero-copy">
+          <Title as="h1" className="cr-hero-title" text="run your whole org / from one place." />
+          <p className="cr-hero-lead">
+            Chats, feeds, events with check-in, membership fees and albums, in one app. Built for clubs, teams, councils
+            and chapters.
+          </p>
+          <div className="cr-hero-actions">
+            <a href="#join" className="cr-btn">
+              Join the waiting room
+            </a>
+            <a href="#features" className="cr-link">
+              See how it works <span aria-hidden="true">→</span>
+            </a>
+          </div>
+          <p className="cr-hero-note">Free for student orgs at any school. On iPhone and Android.</p>
         </div>
-        <p className="cr-hero-note">Free for student orgs. Officers set it up in minutes.</p>
-      </div>
 
-      {/* Three phones rising from the bottom edge: a feed, a chat in the middle, albums. */}
-      <div className="cr-cover-phones">
-        <div className="cr-cover-phone" data-side="l">
-          <Phone clip={CLIPS.feed} alt="Posting to Announcements as reactions come in" width={276} />
-        </div>
-        <div className="cr-cover-phone" data-side="c">
-          <Phone clip={CLIPS.chat} alt="A chapter chat with typing, new messages and a double-tap heart" width={326} keep />
-        </div>
-        <div className="cr-cover-phone" data-side="r">
-          <Phone clip={CLIPS.albums} alt="Opening the Fall Retreat album" width={276} />
+        <div className="cr-hero-stage" role="group" aria-label="Chapter Room on iPhone">
+          {/* As in the brand graphics: Activities in front, turned one way; a chat behind it, turned
+              the other way and shaded; both from the 3D model, with their reflections on the floor. */}
+          <div className="cr-hero-phone" data-side="back">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src="/kit/phone/hero-back.webp" alt="A chat with a poll, replies and reactions" width={894} height={1857} decoding="async" />
+          </div>
+          <div className="cr-hero-phone" data-side="front">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/kit/phone/hero-front.webp"
+              alt="Activities: what needs attention, what’s happening now, and the week ahead"
+              width={894}
+              height={1857}
+              decoding="async"
+            />
+          </div>
         </div>
       </div>
 

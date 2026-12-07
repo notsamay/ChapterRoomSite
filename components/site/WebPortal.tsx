@@ -12,7 +12,7 @@ export default function WebPortal() {
     <section id="portal" className="cr-section cr-page cr-g-ivory cr-webportal">
       <div className="cr-wrap">
         <div className="cr-head cr-wp-head" data-reveal>
-          <Title text="the web portal, / for officers." />
+          <Title eyebrow="Officers / on a laptop" text="the web portal, / for officers." />
           <p className="cr-sub">Run the org from your laptop, with the same powers your role has in the app.</p>
         </div>
         <div data-reveal>

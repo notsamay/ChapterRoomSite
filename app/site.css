@@ -980,6 +980,9 @@ html:not([data-splash="skip"]) .cr-splash ~ main .cr-hero-col { animation-delay:
 .cr-live > span { position: absolute; box-sizing: border-box; }
 .cr-live-ring { border-radius: 999px; box-shadow: 0 0 0 0 rgba(246, 242, 233, 0.6); animation: cr-live-ring 1.6s ease-out 0.4s infinite; }
 .cr-live-ring-late { animation-delay: 1.8s; }
+/* The ring animates a shadow, which the browser has to repaint on every frame. It only runs while
+   the steps are on screen (SetupSteps sets data-live). */
+.cr-setup:not([data-live]) .cr-live-ring { animation-play-state: paused; }
 @keyframes cr-live-ring { 0% { box-shadow: 0 0 0 0 rgba(246, 242, 233, 0.55); } 100% { box-shadow: 0 0 0 4cqw rgba(246, 242, 233, 0); } }
 .cr-live-code { display: flex; align-items: center; justify-content: flex-end; font-family: var(--font-commissioner), Commissioner, sans-serif; font-weight: 700; font-size: 3.4cqw; line-height: 1; letter-spacing: 0.04em; color: #ffffff;
   opacity: 0; animation: cr-live-in 0.35s ease var(--d) forwards; }
@@ -1052,7 +1055,7 @@ html:not([data-splash="skip"]) .cr-splash ~ main .cr-hero-col { animation-delay:
    edge (they drift up a little as you scroll).
    The ground is deeper than anywhere else: one smooth gradient from emerald into black, no
    texture, and everything on it flat. */
-.cr-site .cr-hero.cr-cover { display: flex; flex-direction: column; align-items: stretch; background: linear-gradient(180deg, #123a2e 0%, #123a2e 28%, #000000 100%); }
+.cr-site .cr-hero.cr-cover { display: flex; flex-direction: column; align-items: stretch; }
 @media (min-width: 761px) {
   .cr-site .cr-hero.cr-cover { height: clamp(760px, calc(100svh + 14px), 1094px); }
 }
@@ -1223,3 +1226,558 @@ html:not([data-splash="skip"]) .cr-splash ~ main .cr-cover-phone[data-side="r"] 
   .cr-site .cr-footer nav a { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; }
 }
 .cr-nowrap { white-space: nowrap; }
+
+/* ════════════════════════════════════════════════════════════════════════════════
+   The brand kit, December 2026 (Chapter Room Brand Guide, "post design guide").
+   The site now looks like the Instagram posts and the App Store graphics. Three grounds:
+     green  (.cr-g-emerald): #1F3D31 at the top to #0C1913 at 70% to #030605, a soft lighter glow
+            at the top, the CR watermark, the corner grid and grain;
+     ivory  (.cr-g-ivory):   cream with the emerald watermark, grid and grain;
+     night  (.cr-g-black):   the bottom of the green, for Security only.
+   Type: eyebrow (uppercase, sage, tracked, with a slash), Cabinet Grotesk Black headline in
+   lowercase (cream with the logo's light falling down each line, then sage), Commissioner body.
+   Cards: cream at 5% with a 1.5px border at 9% and 24px corners. Phones: the 3D iPhone model.
+   Colours: cream #F6F2E9, sage #87A787, emerald #123A2E, the green ramp, nothing else.
+   ════════════════════════════════════════════════════════════════════════════════ */
+.cr-site {
+  --k-forest: #1f3d31; --k-deep: #0c1913; --k-night: #030605;
+  --k-cream: #f6f2e9; --k-sage: #87a787; --k-emerald: #123a2e;
+  --k-card: rgba(246, 242, 233, 0.05); --k-card-line: rgba(246, 242, 233, 0.09);
+  background: var(--k-night);
+}
+
+/* Grounds. Each sets the colours its content reads in. */
+.cr-g-emerald, .cr-g-ivory, .cr-g-black { position: relative; isolation: isolate; }
+.cr-site .cr-g-emerald, .cr-site .cr-hero.cr-cover {
+  --h: #f6f2e9; --acc: #87a787; --sub: rgba(246, 242, 233, 0.86); --txt: rgba(246, 242, 233, 0.74);
+  --line: rgba(246, 242, 233, 0.11); --eyebrow: #87a787; --grid: rgba(255, 255, 255, 0.05);
+  --card: var(--k-card); --card-line: var(--k-card-line); --floor: rgba(0, 0, 0, 0.55);
+  color: var(--k-cream);
+  background-color: var(--k-deep);
+  background-image:
+    url(/kit/grain-soft.png),
+    radial-gradient(60% 34% at 50% 0%, rgba(47, 90, 71, 0.5), rgba(47, 90, 71, 0) 100%),
+    linear-gradient(180deg, #1f3d31 0%, #0c1913 70%, #030605 100%);
+  background-size: 128px 128px, 100% 100%, 100% 100%;
+  background-blend-mode: soft-light, normal, normal;
+}
+.cr-site .cr-g-ivory {
+  --h: #123a2e; --acc: #4e7a54; --sub: rgba(18, 58, 46, 0.84); --txt: rgba(18, 58, 46, 0.72);
+  --line: rgba(18, 58, 46, 0.12); --eyebrow: #4e7a54; --grid: rgba(18, 58, 46, 0.055);
+  --card: rgba(255, 255, 255, 0.6); --card-line: rgba(18, 58, 46, 0.09); --floor: rgba(18, 58, 46, 0.32);
+  color: var(--k-emerald);
+  background-color: var(--k-cream);
+  background-image:
+    url(/kit/grain-soft.png),
+    radial-gradient(60% 34% at 50% 0%, rgba(255, 255, 255, 0.7), rgba(255, 255, 255, 0) 100%),
+    linear-gradient(180deg, rgba(18, 58, 46, 0) 0%, rgba(18, 58, 46, 0.06) 100%);
+  background-size: 128px 128px, 100% 100%, 100% 100%;
+  background-blend-mode: soft-light, normal, normal;
+}
+.cr-site .cr-g-black {
+  --h: #f6f2e9; --acc: #87a787; --sub: rgba(246, 242, 233, 0.86); --txt: rgba(246, 242, 233, 0.72);
+  --line: rgba(246, 242, 233, 0.1); --eyebrow: #87a787; --grid: rgba(255, 255, 255, 0.045);
+  --card: var(--k-card); --card-line: var(--k-card-line); --floor: rgba(0, 0, 0, 0.7);
+  color: var(--k-cream);
+  background-color: var(--k-night);
+  background-image: url(/kit/grain-soft.png), linear-gradient(180deg, #0c1913 0%, #030605 100%);
+  background-size: 128px 128px, 100% 100%;
+  background-blend-mode: soft-light, normal;
+}
+/* The grid lives in the corners and fades out long before it reaches any words. */
+.cr-g-emerald::before, .cr-g-ivory::before, .cr-g-black::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background-image: linear-gradient(to right, var(--grid) 1.5px, transparent 1.5px), linear-gradient(to bottom, var(--grid) 1.5px, transparent 1.5px);
+  background-size: 18px 18px;
+  -webkit-mask-image: radial-gradient(circle 440px at 0 0, #000, transparent), radial-gradient(circle 440px at 100% 0, #000, transparent),
+    radial-gradient(circle 440px at 0 100%, #000, transparent), radial-gradient(circle 440px at 100% 100%, #000, transparent);
+  mask-image: radial-gradient(circle 440px at 0 0, #000, transparent), radial-gradient(circle 440px at 100% 0, #000, transparent),
+    radial-gradient(circle 440px at 0 100%, #000, transparent), radial-gradient(circle 440px at 100% 100%, #000, transparent);
+}
+/* The big CR, barely there: on the first section only, like the first slide of a carousel. */
+.cr-site .cr-hero::after {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: url(/kit/cr-mark-cream.webp) no-repeat 50% 58% / min(104%, 1500px) auto; opacity: 0.03;
+}
+/* The old glows: one effect per ground, and the ground has its own. */
+.cr-site .cr-glow, .cr-site .cr-hero-glow, .cr-site .cr-stage-glow, .cr-site .cr-sec-glow { display: none; }
+
+/* Type. */
+.cr-site .cr-eyebrow { margin: 0 0 -10px; font-family: var(--font-commissioner), Commissioner, sans-serif; font-weight: 600; font-size: 13px; line-height: 1.3;
+  letter-spacing: 0.3em; text-transform: uppercase; color: var(--eyebrow, #87a787); }
+.cr-site .cr-h2, .cr-site .cr-hero-title { font-weight: 900; letter-spacing: -0.012em; color: var(--h); }
+/* Cream lines carry the logo's light: cream at the top of each line, falling to the logo's grey. */
+.cr-site .cr-g-emerald .cr-l1, .cr-site .cr-g-black .cr-l1, .cr-site .cr-hero .cr-l1 {
+  color: transparent; -webkit-background-clip: text; background-clip: text;
+  background-image: linear-gradient(180deg, #f6f2e9 38%, #c2c2c2 150%); background-size: 100% var(--lh, 1.02em); background-repeat: repeat-y;
+}
+.cr-site .cr-hero .cr-l1 { --lh: 0.98em; }
+.cr-site .cr-l2 { color: var(--acc); }
+@media (forced-colors: active) {
+  .cr-site .cr-l1 { color: CanvasText !important; background: none !important; }
+}
+.cr-site .cr-sub, .cr-site .cr-hero .cr-hero-lead { font-weight: 500; color: var(--sub); }
+.cr-site .cr-hero-note, .cr-site .cr-caption, .cr-site .cr-cap span { color: var(--txt); }
+
+/* Buttons: cream pill on green, emerald pill on ivory. */
+.cr-site .cr-btn { background: var(--k-cream); color: var(--k-emerald); }
+.cr-site .cr-btn:hover { background: #ffffff; }
+.cr-site .cr-link { color: var(--k-cream); }
+.cr-site .cr-g-ivory .cr-btn { background: var(--k-emerald); color: var(--k-cream); }
+.cr-site .cr-g-ivory .cr-btn:hover { background: #0b241c; color: var(--k-cream); }
+
+/* Nav: the night's glass on dark grounds, cream glass on ivory. */
+.cr-site .cr-nav-bar, .cr-site .cr-nav-menu { background: rgba(12, 25, 19, 0.78); border-color: rgba(246, 242, 233, 0.09); box-shadow: 0 12px 36px rgba(3, 6, 5, 0.35); }
+.cr-site .cr-nav-menu { background: rgba(12, 25, 19, 0.96); }
+.cr-site .cr-nav[data-ground="black"] .cr-nav-bar { background: rgba(3, 6, 5, 0.82); }
+.cr-site .cr-nav-links a.cr-nav-cta { background: var(--k-cream); color: var(--k-emerald); }
+
+/* ── The phone: the 3D model with the recording in its screen ───────────────────── */
+.cr-site .cr-phone {
+  position: relative; flex: none; box-sizing: border-box; padding: 0; background: none; border-radius: 0; box-shadow: none;
+  width: min(100%, calc(var(--w) / 0.9162)); aspect-ratio: 700 / 1447;
+}
+.cr-site .cr-phone-screen { position: absolute; left: 4.19%; right: 4.19%; top: 1.82%; bottom: 1.82%; aspect-ratio: auto; overflow: hidden;
+  border-radius: 17% / 8.1%; background: #ffffff; box-shadow: none; }
+.cr-site .cr-phone-screen video { width: 100%; height: 100%; object-fit: cover; }
+.cr-phone-frame { position: absolute; inset: 0; z-index: 2; display: block; width: 100%; height: 100%; pointer-events: none; user-select: none; }
+/* A soft shadow on the floor under every phone. Drawn behind it, never as a filter on the video. */
+.cr-site .cr-phone::before { content: ""; position: absolute; left: 6%; right: 6%; bottom: -2.6%; height: 6%; z-index: -1; pointer-events: none;
+  border-radius: 50%; background: radial-gradient(closest-side, var(--floor, rgba(0, 0, 0, 0.5)), transparent); }
+.cr-site .cr-phone-btn, .cr-site .cr-phone-island { display: none; }
+
+/* Stages no longer hold a panel: the phone stands on the ground, as in the posts. */
+.cr-site .cr-stage, .cr-site .cr-g-ivory .cr-stage, .cr-site .cr-g-emerald .cr-stage { background: transparent; box-shadow: none; border-radius: 0; overflow: visible; }
+.cr-site .cr-sec-panel { background: transparent; border: 0; box-shadow: none; overflow: visible; }
+
+/* ── Numbered feature rows (the "01 Merch in sizes or colors" rows of the posts) ── */
+.cr-site .cr-tabs { counter-reset: cr-row; gap: 0; }
+.cr-site .cr-tabs .cr-tab {
+  counter-increment: cr-row; position: relative; display: grid; grid-template-columns: 46px minmax(0, 1fr); align-items: baseline; row-gap: 6px;
+  padding: 15px 0 16px; border: 0; border-top: 1px solid var(--line); border-radius: 0; background: transparent; box-shadow: none; color: var(--h);
+}
+.cr-site .cr-tabs .cr-tab:last-child { border-bottom: 1px solid var(--line); }
+.cr-site .cr-tabs .cr-tab::before { content: counter(cr-row, decimal-leading-zero); grid-column: 1; grid-row: 1; font-family: var(--font-commissioner), Commissioner, sans-serif;
+  font-weight: 600; font-size: 13px; letter-spacing: 0.08em; color: var(--eyebrow); }
+.cr-site .cr-tabs .cr-tab-title, .cr-site .cr-tabs .cr-tab-short { grid-column: 2; font-size: 21px; color: var(--h); opacity: 0.6; transition: opacity 0.2s ease; }
+.cr-site .cr-tabs .cr-tab[aria-selected="true"] .cr-tab-title, .cr-site .cr-tabs .cr-tab[aria-selected="true"] .cr-tab-short { opacity: 1; }
+.cr-site .cr-tabs .cr-tab-line { grid-column: 2; font-size: 16px; color: var(--txt); }
+.cr-site .cr-tabs .cr-tab-bar { left: 46px; bottom: -1px; height: 2px; background: var(--acc); }
+.cr-site .cr-tabs .cr-tab[aria-selected="false"]:hover { transform: none; background: transparent; }
+.cr-site .cr-tabs .cr-tab[aria-selected="false"]:hover .cr-tab-title { opacity: 0.9; }
+.cr-site .cr-tabs .cr-tab:focus-visible { outline-offset: 2px; }
+
+/* ── Cards ─────────────────────────────────────────────────────────────────────── */
+.cr-site .cr-chips li { height: 34px; border-radius: 12px; background: var(--card); box-shadow: inset 0 0 0 1.5px var(--card-line); color: var(--h); }
+.cr-site .cr-hier-chips li em { color: var(--acc); }
+
+/* Chats and feeds: the two phones stand on the ground. */
+.cr-site .cr-talk-gfx { background: transparent; box-shadow: none; padding: 24px 0 36px; }
+.cr-site .cr-talk-phone { width: calc(var(--tw) / 0.9162); }
+
+/* Roles: the two phones stand straight on the ground, with nothing behind them. */
+.cr-site .cr-rp { background: transparent; box-shadow: none; border-radius: 0; }
+.cr-site .cr-rp-col { width: min(calc(var(--fw) / 0.9162), calc(50% - var(--gap) / 2)); }
+.cr-site .cr-hier-notes p { color: var(--txt); }
+.cr-site .cr-hier-notes p b { color: var(--h); }
+
+/* Phones drawn around a still or a capture (setup steps, roles): the 3D frame over the glass. */
+.cr-site .cr-rp-frame, .cr-site .cr-how-frame { padding: 3.762% 4.19%; background: none; border-radius: 0; box-shadow: none; }
+.cr-site .cr-how-frame { width: min(100%, calc(var(--fw) / 0.9162)); }
+.cr-site .cr-rp-frame::after, .cr-site .cr-how-frame::after { content: ""; position: absolute; inset: 0; z-index: 4; pointer-events: none;
+  background: url(/kit/phone/frame.webp) 0 0 / 100% 100% no-repeat; }
+.cr-site .cr-rp-frame::before, .cr-site .cr-how-frame::before { content: ""; position: absolute; left: 6%; right: 6%; bottom: -2.6%; height: 6%; z-index: -1;
+  border-radius: 50%; background: radial-gradient(closest-side, var(--floor, rgba(0, 0, 0, 0.5)), transparent); }
+.cr-site .cr-rp-glass, .cr-site .cr-how-glass { border-radius: 17% / 8.1%; }
+.cr-site .cr-rp-island, .cr-site .cr-how-island { display: none; }
+
+/* Officer tools: six kit cards on the green. */
+.cr-site .cr-ot-grid .cr-ot-tile { background: var(--card); box-shadow: inset 0 0 0 1.5px var(--card-line); border-radius: 24px; }
+.cr-site .cr-ot-grid .cr-ot-media { box-shadow: none; border-radius: 14px; }
+.cr-site .cr-ot-grid .cr-ot-tile b { color: var(--h); }
+.cr-site .cr-ot-grid .cr-ot-tile span { color: var(--txt); }
+.cr-site .cr-ot-grid .cr-ot-tile[data-peek] { background-color: rgba(246, 242, 233, 0.08); }
+.cr-site .cr-more-page .cr-h2 { color: var(--h); }
+.cr-site .cr-more-page .cr-l2 { color: var(--acc); }
+.cr-site .cr-more-page .cr-sub { color: var(--sub); }
+.cr-site .cr-more-page .cr-ot-hint { color: var(--eyebrow); }
+@media (min-width: 761px) {
+  .cr-site .cr-page .cr-ot-grid .cr-ot-tile:hover, .cr-site .cr-page .cr-ot-grid .cr-ot-tile[data-peek] { box-shadow: inset 0 0 0 1.5px rgba(135, 167, 135, 0.55); }
+}
+.cr-site .cr-ot-lift .cr-phone { width: calc(var(--pw) / 0.9162); box-shadow: none; }
+
+/* Web portal on ivory: the window on a white card, the page buttons as rows of pills. */
+.cr-site .cr-pt-tabs button { background: rgba(18, 58, 46, 0.06); box-shadow: inset 0 0 0 1.5px rgba(18, 58, 46, 0.06); }
+.cr-site .cr-pt-tabs button[aria-selected="true"] { background: var(--k-emerald); color: var(--k-cream); box-shadow: none; }
+.cr-site .cr-pt-note { color: var(--acc); }
+
+/* Setup on ivory. */
+.cr-site .cr-how-steps li[data-on="true"] .cr-how-time { color: var(--k-emerald); }
+
+/* Launch on ivory: no panel of its own any more. The map sits on the ground; the waiting room is a
+   white card. */
+.cr-site .cr-launch-gfx { --h: #123a2e; --acc: #4e7a54; --sub: rgba(18, 58, 46, 0.84); --txt: rgba(18, 58, 46, 0.72);
+  background: transparent; box-shadow: none; border-radius: 0; padding-left: 0; padding-right: 0; overflow: visible; }
+.cr-site .cr-launch-gfx .cr-cta { background: #ffffff; box-shadow: inset 0 0 0 1.5px rgba(18, 58, 46, 0.08), 0 2px 6px rgba(6, 24, 17, 0.06), 0 30px 60px -28px rgba(6, 24, 17, 0.3); border-radius: 24px; }
+@media (min-width: 1101px) {
+  .cr-site .cr-launch-gfx { width: min(1152px, calc(100vw - 48px)); }
+  .cr-site .cr-launch-map { margin-right: 0; }
+  .cr-site .cr-launch-gfx .cr-map-hint { padding-right: 0; }
+}
+
+/* Footer: the night, with the lockup. */
+.cr-site .cr-footer { background: var(--k-night); border-top: 1px solid rgba(246, 242, 233, 0.08); }
+.cr-site .cr-footer-in, .cr-site .cr-footer a { color: rgba(246, 242, 233, 0.72); }
+.cr-site .cr-footer-brand > span { color: var(--k-sage); font-weight: 600; }
+
+/* ── The hero: the App Store cover ─────────────────────────────────────────────────── */
+.cr-site .cr-cover .cr-eyebrow { animation: cr-rise 0.7s cubic-bezier(0.16, 1, 0.3, 1) both; }
+html:not([data-splash="skip"]) .cr-splash ~ main .cr-cover .cr-eyebrow { animation-delay: 1.5s; }
+.cr-cover-in { gap: 24px; }
+.cr-site .cr-cover .cr-hero-title { font-size: clamp(48px, min(6.2vw, 9.4svh), 96px); line-height: 0.98; }
+/* Three phones from the 3D model rise from the bottom edge: Activities in front, straight and
+   largest; Home and the chat behind it, a step back (0.885) and turned in, overlapping it. */
+.cr-site .cr-cover-phones { position: relative; display: flex; justify-content: center; align-items: flex-start; gap: 0; padding-top: clamp(24px, 4svh, 44px); }
+.cr-site .cr-cover-phone { --pw: clamp(300px, min(26vw, 46svh), 430px); flex: none; width: calc(var(--pw) * 0.885); margin-top: calc(var(--pw) * 0.11); position: relative; }
+.cr-site .cr-cover-phone[data-side="c"] { width: var(--pw); margin: 0 calc(var(--pw) * -0.14); margin-top: 0; z-index: 2; }
+.cr-site .cr-cover-phone[data-side="l"] { z-index: 1; }
+.cr-site .cr-cover-phone[data-side="r"] { z-index: 1; }
+.cr-site .cr-cover-phone img { display: block; width: 100%; height: auto; }
+@media (min-width: 761px) and (max-width: 1060px) {
+  .cr-site .cr-cover-phone { --pw: clamp(260px, 34vw, 340px); }
+}
+@media (max-width: 760px) {
+  .cr-site .cr-cover .cr-hero-title { font-size: 46px; }
+  .cr-site .cr-cover-phones { height: 430px; padding-top: 28px; overflow: hidden; }
+  .cr-site .cr-cover-phone { --pw: 236px; }
+  .cr-site .cr-cover-phone[data-side="l"], .cr-site .cr-cover-phone[data-side="r"] { display: block; }
+  .cr-site .cr-cover-phone[data-side="c"] { margin: 0 calc(var(--pw) * -0.36); }
+  .cr-site .cr-eyebrow { font-size: 12px; letter-spacing: 0.26em; }
+}
+
+/* ── Phones (the device) ───────────────────────────────────────────────────────────── */
+@media (max-width: 760px) {
+  /* The six feature buttons and the security levels stay as a grid of short cards. */
+  .cr-site .cr-tabs.cr-tabs-grid, .cr-site .cr-tabs.cr-tabs-dark.cr-tabs-scroll { gap: 8px; }
+  .cr-site .cr-tabs-grid .cr-tab, .cr-site .cr-tabs-dark.cr-tabs-scroll .cr-tab {
+    display: flex; border: 0; border-radius: 14px; padding: 0 4px; background: var(--card); box-shadow: inset 0 0 0 1.5px var(--card-line);
+  }
+  .cr-site .cr-tabs-grid .cr-tab::before, .cr-site .cr-tabs-dark.cr-tabs-scroll .cr-tab::before { content: none; }
+  .cr-site .cr-tabs-grid .cr-tab:last-child, .cr-site .cr-tabs-dark.cr-tabs-scroll .cr-tab:last-child { border-bottom: 0; }
+  .cr-site .cr-tabs-grid .cr-tab[aria-selected="true"], .cr-site .cr-tabs-dark.cr-tabs-scroll .cr-tab[aria-selected="true"] { background: var(--k-cream); box-shadow: none; }
+  .cr-site .cr-tabs-grid .cr-tab[aria-selected="true"] .cr-tab-short, .cr-site .cr-tabs-dark.cr-tabs-scroll .cr-tab[aria-selected="true"] .cr-tab-title { color: var(--k-emerald); }
+  .cr-site .cr-g-ivory .cr-tabs-grid .cr-tab[aria-selected="true"] { background: var(--k-emerald); }
+  .cr-site .cr-g-ivory .cr-tabs-grid .cr-tab[aria-selected="true"] .cr-tab-short { color: var(--k-cream); }
+  .cr-site .cr-tabs-grid .cr-tab-bar, .cr-site .cr-tabs-dark.cr-tabs-scroll .cr-tab-bar { left: 0; }
+  .cr-site .cr-tabs-scroll:not(.cr-tabs-dark) .cr-tab { min-width: 240px; }
+  .cr-site .cr-launch-gfx { padding: 0; }
+}
+
+/* Support: the header on the green ground, the page on ivory. */
+.cr-site .cr-doc-hero h1 { font-weight: 900; letter-spacing: -0.012em; color: var(--k-cream); }
+.cr-site .cr-doc-hero .cr-eyebrow { margin-bottom: -6px; }
+.cr-site .cr-doc-lead { color: var(--sub); font-weight: 500; }
+.cr-site .cr-doc-main .cr-card { box-shadow: inset 0 0 0 1.5px rgba(18, 58, 46, 0.08); border: 0; border-radius: 24px; }
+.cr-site .cr-doc-main .cr-card-cream { background: #ffffff; }
+.cr-site .cr-doc-main .cr-faq details { border: 0; box-shadow: inset 0 0 0 1.5px rgba(18, 58, 46, 0.08); background: rgba(255, 255, 255, 0.6); }
+.cr-site .cr-doc-main .cr-faq details[open] { background: #ffffff; }
+.cr-site .cr-doc-main .cr-faq-group h3 { color: var(--eyebrow); letter-spacing: 0.22em; }
+@media (min-width: 761px) {
+  /* Officer tools: room for the eyebrow above the headline. */
+  .cr-site .cr-page .cr-ot-grid { height: calc(100svh - 376px); min-height: 400px; }
+}
+
+/* ════════════════════════════════════════════════════════════════════════════════
+   Home, second pass (December 2026), after looking at how the best product sites are built:
+   - the cover: the words on the left, the product on the right;
+   - bands (.cr-band): sections as tall as their content, with the headline on the left and the
+     promise and any controls on the right;
+   - bentos (.cr-bento): kit cards (.cr-tile), each with one readable window onto the app
+     (a phone rising from its bottom edge, or a real piece of a screen lifted off it);
+   - setup as numbered rows beside one green card (.cr-setup), and a short FAQ (.cr-qa).
+   Brand colours only: cream, sage, emerald and the green grounds, and the app's own white.
+   ════════════════════════════════════════════════════════════════════════════════ */
+
+/* ── The cover ───────────────────────────────────────────────────────────────────── */
+.cr-site .cr-hero.cr-cover { display: block; height: auto; min-height: clamp(720px, 100svh, 1000px); }
+.cr-hero-grid {
+  position: relative; z-index: 1; box-sizing: border-box; width: 100%; max-width: 1240px; min-height: inherit; margin: 0 auto;
+  padding: 132px 24px 48px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); align-items: center; gap: 24px 40px;
+}
+.cr-site .cr-cover .cr-hero-copy { flex: none; max-width: 600px; gap: 26px; text-align: left; align-items: flex-start; }
+.cr-site .cr-cover .cr-hero-title { text-align: left; font-size: clamp(50px, min(5.3vw, 8.8svh), 84px); line-height: 0.98; }
+.cr-site .cr-hero.cr-cover .cr-hero-lead { max-width: 500px; text-align: left; font-size: clamp(18px, 1.45vw, 20px); }
+.cr-site .cr-cover .cr-hero-actions { justify-content: flex-start; gap: 14px 28px; }
+.cr-site .cr-cover .cr-hero-note { font-size: 15px; }
+
+
+/* The stage: two phones from the 3D model, Activities in front and a chat behind it. Sized from
+   the stage's own height (container units). HeroParallax writes --sy (the scroll, px) on it. */
+.cr-hero-stage { position: relative; height: clamp(520px, calc(100svh - 168px), 760px); container-type: size; }
+.cr-site .cr-hero-phone { position: absolute; display: block; margin: 0; aspect-ratio: 894 / 1857; animation: cr-hero-phone-in 1.1s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.cr-site .cr-hero-phone img { display: block; width: 100%; height: 100%; }
+/* The pair is centred in the stage: the front phone is 94% of its height, the back one 80%, and
+   the back one tucks 22% of its width behind the front one. */
+.cr-site .cr-hero-phone[data-side="front"] { z-index: 2; height: 94cqh; top: 3cqh; left: calc(50cqw - 37.65cqh); animation-delay: 0.12s;
+  translate: 0 calc(var(--sy, 0px) * -0.04); }
+.cr-site .cr-hero-phone[data-side="back"] { z-index: 1; height: 80cqh; top: 8cqh; left: calc(50cqw - 0.87cqh); animation-delay: 0.24s;
+  translate: 0 calc(var(--sy, 0px) * -0.02); }
+.cr-site .cr-hero-phone[data-side="back"] img { filter: brightness(0.85); }
+@media (min-width: 761px) {
+  .cr-site .cr-hero-phone img { -webkit-box-reflect: below 2px linear-gradient(to bottom, transparent 90%, rgba(255, 255, 255, 0.16)); }
+}
+.cr-site .cr-hero-phone { animation-name: cr-hero-phone-in; }
+@keyframes cr-hero-phone-in { from { opacity: 0; transform: translateY(70px); } to { opacity: 1; transform: none; } }
+
+html:not([data-splash="skip"]) .cr-splash ~ main .cr-hero-phone { animation-delay: 1.62s; }
+html:not([data-splash="skip"]) .cr-splash ~ main .cr-hero-phone[data-side="back"] { animation-delay: 1.74s; }
+
+@media (min-width: 761px) and (max-width: 1060px) {
+  .cr-hero-grid { grid-template-columns: minmax(0, 1fr); padding-top: 128px; gap: 40px; }
+  .cr-site .cr-hero.cr-cover .cr-hero-lead { max-width: 560px; }
+  .cr-hero-stage { width: min(100%, 640px); height: 600px; margin: 0 auto; }
+}
+@media (max-width: 760px) {
+  .cr-site .cr-hero.cr-cover { min-height: 0; }
+  .cr-hero-grid { grid-template-columns: minmax(0, 1fr); padding: 108px 20px 8px; gap: 32px; }
+  .cr-site .cr-cover .cr-hero-copy { gap: 20px; }
+  .cr-site .cr-cover .cr-hero-title { font-size: clamp(42px, 12vw, 50px); }
+  .cr-site .cr-cover .cr-hero-actions { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+  .cr-site .cr-cover .cr-link { padding: 0; }
+  .cr-hero-stage { height: 470px; margin: 0 -20px; overflow: hidden; -webkit-mask-image: linear-gradient(to bottom, #000 80%, transparent); mask-image: linear-gradient(to bottom, #000 80%, transparent); }
+}
+
+/* ── Bands ───────────────────────────────────────────────────────────────────────── */
+.cr-site .cr-band > .cr-wrap { box-sizing: border-box; max-width: 1200px; margin: 0 auto; padding: 128px 24px; display: flex; flex-direction: column; gap: 56px; }
+.cr-band-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 28px 64px; }
+.cr-band-head > .cr-head { flex: 1 1 540px; min-width: 0; }
+.cr-band-side { flex: 0 1 400px; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 20px; }
+.cr-site .cr-band-side .cr-sub { font-size: clamp(17px, 1.35vw, 19px); }
+/* Small text on ivory in emerald, for contrast (sage on cream is under 4.5:1). */
+.cr-site .cr-g-ivory { --eyebrow: #123a2e; }
+
+.cr-site .cr-pause {
+  display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 15px 0 13px; border: 0; border-radius: 999px; cursor: pointer;
+  font: inherit; font-size: 14px; font-weight: 600; color: var(--h); background: var(--card); box-shadow: inset 0 0 0 1.5px var(--card-line);
+  transition: background-color 0.2s ease;
+}
+.cr-site .cr-pause:hover { background: rgba(246, 242, 233, 0.1); }
+.cr-site .cr-g-ivory .cr-pause:hover { background: #ffffff; }
+.cr-site .cr-pause:focus-visible, .cr-site .cr-setup-step:focus-visible, .cr-site .cr-qa-item summary:focus-visible { outline: 2px solid var(--acc); outline-offset: 3px; }
+
+/* ── Bentos and tiles ────────────────────────────────────────────────────────────── */
+.cr-bento { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 20px; }
+.cr-bento-highlights {
+  grid-template-areas:
+    "guest guest plan plan plan plan"
+    "guest guest pay pay points points"
+    "max max max max attention attention";
+}
+.cr-bento-officers {
+  grid-template-areas:
+    "portal portal portal portal excuses excuses"
+    "portal portal portal portal attend attend"
+    "payouts payouts payouts upcoming upcoming upcoming";
+}
+.cr-bento [data-area="guest"] { grid-area: guest; }
+.cr-bento [data-area="plan"] { grid-area: plan; }
+.cr-bento [data-area="pay"] { grid-area: pay; }
+.cr-bento [data-area="points"] { grid-area: points; }
+.cr-bento [data-area="max"] { grid-area: max; }
+.cr-bento [data-area="attention"] { grid-area: attention; }
+.cr-bento [data-area="portal"] { grid-area: portal; }
+.cr-bento [data-area="excuses"] { grid-area: excuses; }
+.cr-bento [data-area="attend"] { grid-area: attend; }
+.cr-bento [data-area="payouts"] { grid-area: payouts; }
+.cr-bento [data-area="upcoming"] { grid-area: upcoming; }
+
+.cr-site .cr-tile {
+  position: relative; box-sizing: border-box; min-width: 0; display: flex; flex-direction: column; gap: 22px; padding: 28px; overflow: hidden;
+  border-radius: 28px; background: var(--card); box-shadow: inset 0 0 0 1.5px var(--card-line);
+}
+.cr-site .cr-g-ivory .cr-tile { background: rgba(255, 255, 255, 0.66);
+  box-shadow: inset 0 0 0 1.5px var(--card-line), 0 1px 2px rgba(18, 58, 46, 0.04), 0 26px 50px -34px rgba(18, 58, 46, 0.32); }
+.cr-site .cr-tile-night { background: linear-gradient(180deg, #0c1913 0%, #030605 100%); box-shadow: inset 0 0 0 1.5px rgba(246, 242, 233, 0.08); }
+.cr-site .cr-tile-row { flex-direction: row; align-items: center; gap: 28px; }
+.cr-tile-row > .cr-tile-copy { flex: 1 1 0; min-width: 0; }
+.cr-site .cr-tile-title { margin: 0; font-family: var(--display); font-weight: 900; font-size: 26px; line-height: 1.04; letter-spacing: -0.012em; color: var(--h); text-wrap: balance; }
+.cr-site .cr-tile-copy p { margin: 10px 0 0; font-size: 16px; line-height: 1.5; color: var(--txt); max-width: 42ch; text-wrap: pretty; }
+.cr-site .cr-tile-link { display: inline-flex; align-items: center; gap: 6px; margin-top: 18px; font-weight: 700; font-size: 15px; color: var(--h); text-decoration: none; }
+.cr-site .cr-tile-link span { color: var(--acc); transition: transform 0.2s ease; }
+.cr-site .cr-tile-link:hover span { transform: translateX(3px); }
+
+/* A recording: the phone rising from the tile's bottom edge, which cuts it. */
+.cr-site .cr-tile-phone { position: relative; flex: 1 0 auto; min-height: 250px; margin: 0 -28px -28px; overflow: hidden; container-type: inline-size; }
+.cr-site .cr-tile-phone .cr-phone { --w: min(252px, 66cqw) !important; position: absolute; left: 50%; top: 6px; transform: translateX(-50%); }
+.cr-site .cr-tile-phone .cr-phone::before { display: none; }
+.cr-site .cr-tile-row > .cr-tile-phone { flex: 0 0 46%; align-self: stretch; min-height: 320px; margin: -28px -28px -28px 0; }
+.cr-site .cr-tile-row > .cr-tile-phone .cr-phone { --w: min(250px, 84cqw) !important; top: 34px; }
+/* A still: a real piece of a screen with even room above and below, lifted off the tile. */
+.cr-site .cr-lifted { display: block; width: 100%; height: auto; border-radius: 16px;
+  box-shadow: 0 0 0 1px rgba(18, 58, 46, 0.08), 0 2px 4px rgba(3, 6, 5, 0.08), 0 26px 50px -26px rgba(3, 6, 5, 0.55); }
+.cr-site .cr-tile:not(.cr-tile-row) > .cr-lifted { margin-top: auto; }
+.cr-site .cr-tile-row > .cr-lifted { flex: 0 0 48%; min-width: 0; }
+
+/* Points: three real rows from the app, stacked. */
+.cr-stack { margin-top: auto; display: flex; flex-direction: column; gap: 10px; }
+.cr-site .cr-stack .cr-lifted { border-radius: 14px; }
+
+/* The small things, in one row under the bento. */
+.cr-site .cr-also { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 24px; border-top: 1px solid var(--line); padding-top: 28px; }
+.cr-site .cr-also li { display: grid; grid-template-columns: 22px minmax(0, 1fr); column-gap: 12px; row-gap: 4px; align-items: start; }
+.cr-site .cr-also svg { grid-row: span 2; color: var(--acc); }
+.cr-site .cr-also b { font-size: 16px; line-height: 1.3; font-weight: 700; color: var(--h); }
+.cr-site .cr-also span { font-size: 14.5px; line-height: 1.45; color: var(--txt); }
+
+/* The web portal tile: its window and tabs inside the card. */
+.cr-site .cr-tile-portal .cr-pt { margin-top: auto; }
+.cr-site .cr-tile-portal .cr-pt-window { border-radius: 16px; box-shadow: 0 0 0 1px rgba(18, 58, 46, 0.08), 0 24px 50px -30px rgba(18, 58, 46, 0.45); }
+.cr-site .cr-tile-portal .cr-pt-foot { margin-top: 16px; }
+
+@media (min-width: 761px) and (max-width: 1100px) {
+  .cr-bento { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cr-bento-highlights { grid-template-areas: "guest pay" "guest points" "plan plan" "max max" "attention attention"; }
+  .cr-bento-officers { grid-template-areas: "portal portal" "excuses attend" "payouts payouts" "upcoming upcoming"; }
+  .cr-site .cr-bento [data-area="attention"] { flex-direction: row; align-items: center; gap: 28px; }
+  .cr-site .cr-bento [data-area="attention"] > .cr-tile-copy { flex: 1 1 0; }
+  .cr-site .cr-bento [data-area="attention"] > .cr-lifted { flex: 0 0 47%; margin-top: 0; }
+  .cr-site .cr-also { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 760px) {
+  .cr-site .cr-band > .cr-wrap { padding: 80px 16px; gap: 36px; }
+  .cr-band-head { gap: 20px; }
+  .cr-band-head > .cr-head { flex-basis: 100%; }
+  .cr-band-side { flex-basis: 100%; gap: 16px; }
+  .cr-bento { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .cr-bento-highlights { grid-template-areas: "guest" "plan" "pay" "points" "max" "attention"; }
+  .cr-bento-officers { grid-template-areas: "portal" "excuses" "attend" "payouts" "upcoming"; }
+  .cr-site .cr-tile, .cr-site .cr-tile-row { flex-direction: column; align-items: stretch; gap: 18px; padding: 22px; border-radius: 24px; }
+  .cr-site .cr-tile-phone, .cr-site .cr-tile-row > .cr-tile-phone { flex: none; align-self: stretch; height: 300px; min-height: 0; margin: 0 -22px -22px; }
+  .cr-site .cr-tile-phone .cr-phone, .cr-site .cr-tile-row > .cr-tile-phone .cr-phone { --w: 230px !important; top: 4px; }
+  .cr-site .cr-tile-row > .cr-lifted { flex: none; }
+  .cr-site .cr-tile-title { font-size: 24px; }
+  .cr-site .cr-tile-copy p { font-size: 15.5px; }
+  .cr-site .cr-also { grid-template-columns: minmax(0, 1fr); gap: 18px; padding-top: 24px; }
+}
+
+/* ── Setup: night one, as numbered rows beside one green card ───────────────────── */
+.cr-setup { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 56px; align-items: center; }
+.cr-setup-steps { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; border-top: 1px solid var(--line); }
+.cr-setup-steps > li { border-bottom: 1px solid var(--line); }
+.cr-site .cr-setup-step {
+  position: relative; display: grid; grid-template-columns: 46px minmax(0, 1fr); column-gap: 0; row-gap: 6px; width: 100%; padding: 22px 0 24px;
+  border: 0; background: transparent; text-align: left; font: inherit; color: var(--h); cursor: pointer;
+}
+.cr-site .cr-setup-num { grid-column: 1; grid-row: 1 / span 2; padding-top: 3px; font-family: var(--font-commissioner), Commissioner, sans-serif; font-weight: 600; font-size: 13px;
+  letter-spacing: 0.08em; color: var(--eyebrow); }
+.cr-site .cr-setup-time { grid-column: 2; font-family: var(--font-commissioner), Commissioner, sans-serif; font-weight: 700; font-size: 12.5px; letter-spacing: 0.22em;
+  text-transform: uppercase; color: var(--eyebrow); }
+.cr-site .cr-setup-step b { grid-column: 2; font-family: var(--display); font-weight: 900; font-size: 26px; line-height: 1.08; letter-spacing: -0.012em; color: var(--h);
+  opacity: 0.55; transition: opacity 0.25s ease; }
+.cr-site .cr-setup-text { grid-column: 2; font-size: 16px; line-height: 1.5; color: var(--txt); max-width: 40ch; }
+.cr-site .cr-setup-steps > li[data-on="true"] .cr-setup-step b, .cr-site .cr-setup-step:hover b { opacity: 1; }
+.cr-site .cr-setup-steps > li[data-on="false"] .cr-setup-text { display: none; }
+.cr-setup-bar { position: absolute; left: 46px; right: 0; bottom: -1px; height: 2px; background: var(--k-emerald); transform-origin: left;
+  animation: cr-setup-bar var(--ms) linear both; }
+@keyframes cr-setup-bar { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.cr-setup-inline { display: none; }
+
+/* The green card: the clock, then the part of the screen for the step that's playing. */
+.cr-site .cr-setup-stage {
+  position: relative; display: grid; align-items: center; justify-items: center; min-height: 520px; padding: 96px 40px 48px; border-radius: 32px; overflow: hidden; isolation: isolate;
+  background: radial-gradient(70% 50% at 50% 0%, rgba(47, 90, 71, 0.55), rgba(47, 90, 71, 0) 100%), linear-gradient(180deg, #1f3d31 0%, #0c1913 100%);
+  box-shadow: 0 2px 4px rgba(18, 58, 46, 0.08), 0 40px 80px -40px rgba(18, 58, 46, 0.6);
+}
+.cr-site .cr-setup-stage::before { content: ""; position: absolute; inset: 0; z-index: -1; background: url(/kit/grain-soft.png) 0 0 / 128px 128px; mix-blend-mode: soft-light; opacity: 0.5; }
+.cr-setup-clock { position: absolute; left: 32px; top: 28px; display: flex; flex-direction: column; gap: 2px; }
+.cr-site .cr-setup-clock span { font-family: var(--font-commissioner), Commissioner, sans-serif; font-weight: 600; font-size: 12px; letter-spacing: 0.26em; text-transform: uppercase; color: #87a787; }
+.cr-site .cr-setup-clock b { font-family: var(--display); font-weight: 900; font-size: 40px; line-height: 1; letter-spacing: -0.015em; color: #f6f2e9; font-variant-numeric: tabular-nums; }
+.cr-setup-slide { grid-area: 1 / 1; width: min(100%, 420px); opacity: 0; transform: translateY(10px); transition: opacity 0.45s ease, transform 0.45s ease; }
+.cr-setup-slide[data-on="true"] { opacity: 1; transform: none; }
+
+/* The screen itself: rounded, its top and bottom edges fading into the card. */
+.cr-site .cr-setup-shot { position: relative; overflow: hidden; border-radius: 22px; background: #143b2f;
+  box-shadow: 0 0 0 1px rgba(246, 242, 233, 0.08), 0 30px 60px -30px rgba(0, 0, 0, 0.6); }
+.cr-setup-capture { position: absolute; left: 0; width: 100%; container-type: inline-size; }
+.cr-site .cr-setup-capture img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+.cr-site .cr-setup-capture .cr-live { position: absolute; inset: 0; }
+
+@media (min-width: 761px) and (max-width: 1060px) {
+  .cr-setup { grid-template-columns: minmax(0, 1fr); gap: 32px; }
+  .cr-site .cr-setup-stage { min-height: 0; }
+}
+@media (max-width: 760px) {
+  /* One card per step, one under the other. */
+  .cr-setup { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .cr-setup-stage { display: none !important; }
+  .cr-setup-steps { gap: 14px; border-top: 0; }
+  .cr-site .cr-setup-steps > li { border: 0; border-radius: 24px; overflow: hidden; background: linear-gradient(180deg, #1f3d31 0%, #0c1913 100%);
+    box-shadow: 0 24px 48px -32px rgba(18, 58, 46, 0.6); }
+  .cr-site .cr-setup-step { cursor: default; padding: 22px 20px 18px; grid-template-columns: minmax(0, 1fr); row-gap: 4px; }
+  .cr-site .cr-setup-num { display: none; }
+  .cr-site .cr-setup-time { grid-column: 1; color: #87a787; }
+  .cr-site .cr-setup-step b { grid-column: 1; font-size: 23px; color: #f6f2e9; opacity: 1; }
+  .cr-site .cr-setup-text { grid-column: 1; display: block !important; color: rgba(246, 242, 233, 0.78); font-size: 15.5px; }
+  .cr-setup-bar { display: none; }
+  .cr-setup-inline { display: block; padding: 0 16px 16px; }
+  .cr-site .cr-setup-inline .cr-setup-shot { border-radius: 16px; box-shadow: 0 0 0 1px rgba(246, 242, 233, 0.08); }
+}
+
+/* ── FAQ ─────────────────────────────────────────────────────────────────────────── */
+.cr-site .cr-band > .cr-wrap.cr-faq-grid { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); align-items: start; gap: 40px 72px; }
+.cr-site .cr-faq-grid .cr-sub a { color: var(--h); text-decoration: underline; text-decoration-color: var(--acc); text-decoration-thickness: 1.5px; text-underline-offset: 4px; }
+.cr-qa-list { display: flex; flex-direction: column; border-top: 1px solid var(--line); }
+.cr-qa-item { border-bottom: 1px solid var(--line); }
+.cr-site .cr-qa-item summary {
+  list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 22px 2px;
+  font-family: var(--display); font-weight: 900; font-size: 22px; line-height: 1.2; letter-spacing: -0.01em; color: var(--h);
+}
+.cr-qa-item summary::-webkit-details-marker { display: none; }
+.cr-qa-item summary svg { flex: none; color: var(--acc); transition: transform 0.25s ease; }
+.cr-qa-item[open] summary svg { transform: rotate(45deg); }
+.cr-site .cr-qa-item p { margin: -6px 0 0; padding: 0 48px 24px 2px; font-size: 17px; line-height: 1.55; color: var(--sub); max-width: 62ch; }
+@media (min-width: 761px) {
+  .cr-faq-grid > .cr-head { position: sticky; top: 112px; }
+}
+@media (max-width: 760px) {
+  .cr-site .cr-band > .cr-wrap.cr-faq-grid { grid-template-columns: minmax(0, 1fr); gap: 28px; }
+  .cr-site .cr-qa-item summary { font-size: 19px; padding: 18px 0; }
+  .cr-site .cr-qa-item p { padding-right: 8px; font-size: 16px; }
+}
+
+/* ── Nav: the sections, the web portal as a quiet link, and the button ─────────── */
+.cr-site .cr-nav-links { gap: 24px; }
+.cr-site .cr-nav-links a.cr-nav-portal { opacity: 1; font-weight: 600; text-decoration: underline; text-decoration-color: rgba(135, 167, 135, 0.7); text-decoration-thickness: 1.5px; text-underline-offset: 5px; }
+.cr-site .cr-nav-links a.cr-nav-cta { height: 42px; padding: 0 20px; font-weight: 700; }
+@media (min-width: 761px) and (max-width: 1100px) {
+  .cr-site .cr-nav-links { gap: 18px; }
+  .cr-site .cr-nav-links > a[href$="#faq"], .cr-site .cr-nav-links > a.cr-nav-portal { display: none; }
+}
+@media (min-width: 761px) and (max-width: 900px) {
+  .cr-site .cr-nav-links > a:not(.cr-nav-cta) { display: none; }
+  .cr-site .cr-burger { display: inline-grid; }
+}
+
+/* ── The phone, built like the brand templates: screen, frame, a sheen on the glass, a reflection ── */
+/* The sheen is white, so it is laid straight over the screen. (Screen-blending white gives the
+   same pixels, and made the browser composite every phone and its video a second time.) */
+.cr-site .cr-phone-glass { position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  background: linear-gradient(118deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.05) 26%, rgba(255, 255, 255, 0) 40%); }
+/* The reflection on the floor, on computers: the bottom 12% of the phone turned over, 4px below
+   it, fading from 14% to nothing. A still (see Phone.tsx): the floor shadow, the screen with the
+   recording's first frame, and the frame, in the phone's own order. */
+.cr-phone-floor { display: none; }
+@media (min-width: 761px) {
+  .cr-site .cr-phone[data-reflect] { isolation: isolate; }
+  .cr-site .cr-phone-floor { display: block; position: absolute; left: 0; right: 0; top: calc(100% + 4px); height: 12%; z-index: -2; overflow: hidden; pointer-events: none;
+    -webkit-mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.14), transparent); mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.14), transparent); }
+  .cr-phone-floor-in { position: absolute; left: 0; right: 0; top: 0; height: calc(100% / 0.12); transform: scaleY(-1); }
+  .cr-phone-floor-in::before { content: ""; position: absolute; left: 6%; right: 6%; bottom: -2.6%; height: 6%; border-radius: 50%;
+    background: radial-gradient(closest-side, var(--floor, rgba(0, 0, 0, 0.5)), transparent); }
+  .cr-phone-floor-screen { position: absolute; left: 4.19%; right: 4.19%; top: 1.82%; bottom: 1.82%; overflow: hidden; border-radius: 17% / 8.1%; background: #ffffff; }
+  .cr-site .cr-phone-floor-screen img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .cr-phone-floor-in::after { content: ""; position: absolute; inset: 0; background: url(/kit/phone/frame.webp) 0 0 / 100% 100% no-repeat; }
+}
+@media (min-width: 761px) {
+  .cr-site .cr-rp-frame { -webkit-box-reflect: below 4px linear-gradient(to bottom, transparent 90%, rgba(255, 255, 255, 0.12)); }
+}

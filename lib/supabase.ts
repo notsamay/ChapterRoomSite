@@ -16,3 +16,20 @@ export function supabase(): SupabaseClient | null {
   if (!client) client = createClient(url!, key!, { auth: { persistSession: true, autoRefreshToken: true, storageKey: "cr-portal-auth" } });
   return client;
 }
+
+let links: SupabaseClient | null = null;
+
+/**
+ * The client the email-link page (/auth/confirm) uses. It keeps its session in memory only and
+ * never reads the address bar by itself: confirming an email or setting a new password must not
+ * leave a signed-in session behind in this browser, or sign the portal in as someone else.
+ */
+export function linkClient(): SupabaseClient | null {
+  if (!supabaseConfigured) return null;
+  if (!links) {
+    links = createClient(url!, key!, {
+      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: "cr-auth-link" },
+    });
+  }
+  return links;
+}

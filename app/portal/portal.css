@@ -652,6 +652,9 @@ a.pt-stat:hover { background: var(--s2); }
 .pt-auth-form .pt-btn { height: 40px; }
 .pt-auth-error { margin: 0; font-size: 14px; color: var(--red); }
 .pt-auth .pt-back { margin-top: 10px; }
+.pt-auth-note { margin: 0; font-size: 14px; line-height: 1.5; color: var(--muted); }
+.pt-auth-link { align-self: flex-start; background: none; border: 0; padding: 0; font: inherit; font-size: 13px; color: var(--muted); cursor: pointer; }
+.pt-auth-link:hover { color: var(--ink); }
 @media (max-width: 760px), (max-height: 500px) and (pointer: coarse) {
   .pt-auth { display: none; }
 }

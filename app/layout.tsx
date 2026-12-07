@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
 import "./site.css";
+import "./legal.css";
 
 // The brand faces, self-hosted: Cabinet Grotesk for headlines and the wordmark,
 // Commissioner for everything else.
@@ -30,7 +31,7 @@ const commissioner = localFont({
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://joinchapterroom.com";
 
 const description =
-  "Attendance, membership fees, announcements, chats, albums and vouchers. Everything your chapter runs on, in one app that actually looks good. Launching spring 2027 on iOS and Android.";
+  "Chats, feeds, events with check-in, membership fees and albums. Everything your student org runs on, in one app. Launching spring 2027 on iPhone and Android.";
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),

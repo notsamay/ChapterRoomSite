@@ -4,20 +4,20 @@ import type { CSSProperties, ReactNode } from "react";
 import Title from "./Title";
 import { useAutoTabs, useInView } from "./useAutoTabs";
 
-// Roles and powers, as the app does it: roles are ranked, each one is switched on for the powers it
-// should have, and powers flow up (a role can do what it's given plus everything the roles under it
-// can do). Who sees a chat or feed is set on the chat or feed, by role and group. Groups never grant
-// powers.
+// Roles and powers, as the app does it: roles are ranked, and each one has exactly the powers
+// switched on for it; nothing is inherited from the roles below. Officers act only on people ranked
+// below them. Who sees a chat or feed is set on the chat or feed, by role and group. Groups never
+// grant powers.
 //
 // The two phones are real captures of the app's Roles and powers pages (a generic sample org, light
 // theme, 390 × 844 points): the list on the left, and the picked role's own page on the right. The
-// ring on the list sits on the role's row at the positions measured from the capture.
+// ring on the list sits on the role's row at the positions measured from the capture. (New Member's
+// page isn't shown: its capture says "brother", from before the app's wording was made general.)
 const ROLES: { id: string; name: string; file: string; y: number }[] = [
   { id: "rush", name: "Events Chair", file: "role-events-chair", y: 493 },
   { id: "treas", name: "Treasurer", file: "role-treasurer", y: 417 },
   { id: "vp", name: "Vice President", file: "role-vp", y: 341 },
   { id: "active", name: "Member", file: "role-member", y: 569 },
-  { id: "pledge", name: "New Member", file: "role-new-member", y: 645 },
   { id: "pres", name: "President", file: "role-president", y: 265 },
 ];
 const ROW_H = 76;
@@ -38,13 +38,8 @@ const py = (y: number) => `${(y / 844) * 100}%`;
 function Frame({ children, label }: { children: ReactNode; label: string }) {
   return (
     <div className="cr-rp-frame" role="img" aria-label={label}>
-      <span className="cr-phone-btn" data-side="l" data-b="action" aria-hidden="true" />
-      <span className="cr-phone-btn" data-side="l" data-b="up" aria-hidden="true" />
-      <span className="cr-phone-btn" data-side="l" data-b="down" aria-hidden="true" />
-      <span className="cr-phone-btn" data-side="r" data-b="side" aria-hidden="true" />
       <div className="cr-rp-glass">
         {children}
-        <span className="cr-rp-island" aria-hidden="true" />
       </div>
     </div>
   );
@@ -60,10 +55,10 @@ export default function Hierarchy() {
       <div className="cr-hier-in cr-split">
         <div className="cr-split-l">
           <div className="cr-head" data-reveal>
-            <Title text="roles decide / who can do what." />
+            <Title eyebrow="Your structure / roles and powers" text="roles decide / who can do what." />
             <p className="cr-sub">
-              Rank your roles, then switch on what each one can do. Powers flow up: a role can do what it’s given, plus
-              everything the roles under it can do.
+              Rank your roles, then switch on exactly what each one can do. Officers can only change people ranked
+              below them, and nobody approves their own request.
             </p>
           </div>
           <div className="cr-hier-notes" data-reveal>
@@ -72,8 +67,8 @@ export default function Hierarchy() {
               that can post.
             </p>
             <p>
-              <b>Groups never grant powers.</b> A group is open to everyone or belongs to one role. Type @ and its name to
-              reach everyone in it.
+              <b>Groups never grant powers.</b> A group is open, ask to join, or for certain roles only. Type @ and its
+              name to reach everyone in it.
             </p>
             <ul className="cr-chips cr-hier-chips">
               {GROUPS.map((g) => (
@@ -114,7 +109,7 @@ export default function Hierarchy() {
 
           {/* The picked role's own page. */}
           <div className="cr-rp-col" data-second>
-            <Frame label={`${on.name}: its powers, which ones it has, and which it gets from the roles under it`}>
+            <Frame label={`${on.name}: the powers this role has`}>
               {ROLES.map((r, i) => (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img

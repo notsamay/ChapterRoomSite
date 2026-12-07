@@ -22,6 +22,7 @@ export type ShowcaseTab = {
 /** Tab cards on one side, a green stage with one recording on the other. */
 export default function Showcase({
   id,
+  eyebrow,
   title,
   subtitle,
   tabs,
@@ -32,6 +33,7 @@ export default function Showcase({
   children,
 }: {
   id: string;
+  eyebrow?: string;
   title: string;
   subtitle: string;
   tabs: ShowcaseTab[];
@@ -91,7 +93,7 @@ export default function Showcase({
         <div className="cr-split" data-flip={flip ? "" : undefined}>
           <div className="cr-split-l">
             <div className="cr-head" data-reveal>
-              <Title text={title} />
+              <Title eyebrow={eyebrow} text={title} />
               <p className="cr-sub">{subtitle}</p>
             </div>
             <div data-reveal>{list}</div>

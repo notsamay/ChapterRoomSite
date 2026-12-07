@@ -4,15 +4,13 @@ import { useEffect, useState } from "react";
 
 const LINKS = [
   { href: "#features", label: "Features" },
-  { href: "#more", label: "Officers" },
-  { href: "#hierarchy", label: "Roles and groups" },
+  { href: "#highlights", label: "Highlights" },
+  { href: "#officers", label: "Officers" },
   { href: "#security", label: "Security" },
-  { href: "#events", label: "Events" },
-  { href: "#money", label: "Fees" },
+  { href: "#faq", label: "FAQ" },
 ];
 
-// Events and Dues are desktop-only sections, so the phone menu leaves them out.
-const MENU = LINKS.filter((l) => l.href !== "#events" && l.href !== "#money");
+// The phone menu has the same sections, then the button. (The web portal is for computers.)
 
 /**
  * The floating dark-glass pill. On phones it shows the wordmark and a menu button.
@@ -123,8 +121,11 @@ export default function Nav({ base = "" }: { base?: string }) {
               {l.label}
             </a>
           ))}
-          <a href="/portal" className="cr-nav-cta">
+          <a href="/portal" className="cr-nav-portal">
             Web portal
+          </a>
+          <a href={`${base}#join`} className="cr-nav-cta">
+            Join the waiting room
           </a>
           <button
             type="button"
@@ -142,7 +143,7 @@ export default function Nav({ base = "" }: { base?: string }) {
       </div>
       {open && (
         <div id="cr-menu" className="cr-nav-menu">
-          {MENU.map((l) => (
+          {LINKS.map((l) => (
             <a key={l.href} href={base + l.href} onClick={close}>
               {l.label}
             </a>

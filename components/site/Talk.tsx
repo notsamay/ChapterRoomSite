@@ -11,12 +11,12 @@ export default function Talk() {
     <section id="talk" className="cr-section cr-page cr-g-emerald cr-on-dark cr-hide-phone cr-talk">
       <div className="cr-wrap cr-split">
         <div className="cr-head cr-split-l" data-reveal>
-          <Title text="every conversation, / in one place." />
+          <Title eyebrow="Home / chats and feeds" text="every conversation, / in one place." />
           <p className="cr-sub">Chats are for talking. Feeds are for what everyone needs to see.</p>
           <dl className="cr-talk-lines">
             <div>
               <dt>Chats</dt>
-              <dd>One for the whole org, one for every group in it, and chats with other orgs on campus.</dd>
+              <dd>One for the whole org, one for every group in it, and chats with other orgs on campus. Send up to ten photos at once, and edit a message for 15 minutes.</dd>
             </div>
             <div>
               <dt>Feeds</dt>
@@ -27,7 +27,7 @@ export default function Talk() {
 
         <div className="cr-talk-gfx cr-split-r" data-reveal>
           <div className="cr-talk-phone" data-side="chat">
-            <Phone clip={CLIPS.chat} alt="A chapter chat with typing, new messages and a double-tap heart" width={240} />
+            <Phone clip={CLIPS.groupChat} alt="A group chat with a poll and replies, then the attach menu" width={240} />
           </div>
           <div className="cr-talk-phone" data-side="feed">
             <Phone clip={CLIPS.feed} alt="Posting to Announcements as reactions come in" width={240} />

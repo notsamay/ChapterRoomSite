@@ -8,24 +8,24 @@ import { useAutoTabs, useInView } from "./useAutoTabs";
 const LEVELS = [
   {
     title: "Off",
-    line: "Nothing is tracked. Screenshots and saving work like any other app. For the everyday group chat.",
-    clip: CLIPS.secOff,
-    alt: "An everyday chapter chat with security Off",
-    ms: 6500,
+    line: "Nothing is logged. Screenshots and saving work like any other app. For the everyday group chat.",
+    clip: CLIPS.groupChat,
+    alt: "An everyday group chat with security Off",
+    ms: 7600,
   },
   {
     title: "Medium",
-    line: "Chapter Room notices every screenshot. A notice goes in the chat, saying who took it, and officers see it in Needs attention. Saving photos is logged too.",
-    clip: CLIPS.secMedium,
-    alt: "A screenshot logged in the chat",
-    ms: 6400,
+    line: "Every screenshot is logged with a picture of the screen. A notice goes in the chat saying who took it, and officers see it in Needs attention. Saving photos is logged too.",
+    clip: CLIPS.adminView,
+    alt: "Admin view on Home: two chats each show a screenshot to review",
+    ms: 9200,
   },
   {
     title: "Max",
-    line: "Everything in Medium, plus the viewer’s own name is tiled over every message and photo, so any picture of the screen shows who took it. Nobody can save photos out, officers included.",
-    clip: CLIPS.secMax,
-    alt: "Raising Pledge Class from Medium to Max, and the name watermark appears",
-    ms: 8500,
+    line: "Everything in Medium, plus the viewer’s own name tiled over every message and photo. Saving, sharing and copying are off for everyone, officers included, and notifications never show the words.",
+    clip: CLIPS.maxChat,
+    alt: "A Max security chat with the viewer’s name tiled across every message",
+    ms: 10000,
   },
 ];
 const DURATIONS = LEVELS.map((l) => l.ms);
@@ -40,10 +40,10 @@ export default function Security() {
       <div className="cr-wrap cr-split">
         <div className="cr-split-l">
           <div className="cr-head" data-reveal>
-            <Title text="what’s said in the room / stays in the room." />
+            <Title eyebrow="Privacy / security levels" text="what’s said in the room / stays in the room." />
             <p className="cr-sub">
-              Every chat, feed and album has its own security level. Officers pick Off, Medium or Max, and everyone in
-              the space sees the level at the top of it.
+              Every chat, feed, album and poll has its own security level. Officers pick Off, Medium or Max, and
+              everyone in the space sees the level at the top of it.
             </p>
           </div>
           <div role="tablist" aria-label="Security levels" className="cr-tabs cr-tabs-dark cr-tabs-scroll" data-reveal>

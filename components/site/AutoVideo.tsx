@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import type React from "react";
 import type { Clip } from "./media";
 
 // useLayoutEffect warns during server rendering; on the server there's nothing to measure anyway.
@@ -26,6 +27,7 @@ export default function AutoVideo({
   playing = true,
   restartKey,
   eager = false,
+  style,
 }: {
   clip: Clip;
   alt: string;
@@ -34,6 +36,8 @@ export default function AutoVideo({
   playing?: boolean;
   restartKey?: number | string;
   eager?: boolean;
+  /** For a recording shown as a window onto part of the screen (object-position). */
+  style?: React.CSSProperties;
 }) {
   const ref = useRef<HTMLVideoElement>(null);
   const visible = useRef(false);
@@ -76,8 +80,9 @@ export default function AutoVideo({
         visible.current = entry.isIntersecting;
         if (entry.isIntersecting && playing) video.play().catch(() => {});
         else video.pause();
-      },
-      { rootMargin: "200px" }
+      }
+      // No margin: a recording plays only while some of it is on screen. (It used to start 200px
+      // early, so the first one was already playing under the cover where nobody could see it.)
     );
     io.observe(video);
     return () => io.disconnect();
@@ -110,6 +115,7 @@ export default function AutoVideo({
       preload={near ? "metadata" : "none"}
       aria-label={alt}
       className={className}
+      style={style}
     />
   );
 }

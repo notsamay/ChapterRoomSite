@@ -10,16 +10,20 @@ import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 
 // stays inside the grid: nothing covers the rest of the page. Phones and touch screens keep the
 // stills.
 const TILES = [
-  { clip: "upcoming", poster: "ot-tile-upcoming", pos: "50% 0%", title: "What’s coming up", line: "Overdue first, then the week." },
-  { clip: "excuses", poster: "ot-tile-excuses", pos: "50% 0%", title: "Swipe to approve", line: "Excuses, one swipe each. And Undo." },
+  { clip: "activities", poster: "ot-tile-upcoming", pos: "50% 0%", title: "What’s coming up", line: "Overdue first, then the week." },
+  { clip: "excuse-swipe", poster: "ot-tile-excuses", pos: "50% 0%", title: "Swipe to approve", line: "Excuses, one swipe each. And Undo." },
   { clip: "attend", poster: "ot-attend", pos: "50% 0%", title: "Who showed up", line: "On time, late, excused or missed, for every event." },
-  { clip: "paid", poster: "ot-tile-paid", pos: "50% 0%", title: "See who has paid", line: "Every voucher has its own list." },
+  { clip: "fee-plan", poster: "ot-fee-plan", pos: "50% 0%", title: "Payment plans", line: "Members ask, an officer approves, they pay in parts." },
   { clip: "payouts", poster: "ot-payouts", pos: "50% 0%", title: "Payouts to your bank", line: "Straight to your org’s Stripe account." },
-  { clip: "merch", poster: "ot-merch", pos: "50% 40%", title: "Sell merch and tickets", line: "Members pay in the app." },
+  { clip: "guest-sales", poster: "ot-guest-sales", pos: "50% 12%", title: "Tickets for guests", line: "A QR code to buy, and Hold to admit at the door." },
 ];
 
 // How far the phone reaches past the top and bottom of the grid, so it reads as lifted out.
 const OVER = 14;
+// The phone frame's size, and how much of its width the screen takes (see Phone.tsx).
+const FRAME_W = 700;
+const FRAME_H = 1447;
+const SCREEN_OF_FRAME = 1 - 2 * 0.0419;
 // How long the phone takes to shrink away; matches the out transition in site.css.
 const OUT_MS = 380;
 
@@ -48,12 +52,13 @@ export default function OfficerTools({ children }: { children?: ReactNode }) {
     const tr = tile.getBoundingClientRect();
     const mr = (tile.querySelector(".cr-ot-media") as HTMLElement).getBoundingClientRect();
     const h = g.clientHeight + OVER * 2;
-    const w = ((h - 14) * 600) / 1298 + 14;
+    // The 3D frame (Phone.tsx) is 700 × 1447; its screen is 91.6% of its width.
+    const w = (h * FRAME_W) / FRAME_H;
     const x = Math.min(Math.max(tr.left - gr.left + tr.width / 2 - w / 2, 0), g.clientWidth - w);
     const s = (mr.height * 0.86) / h;
     const ox = mr.left - gr.left + mr.width / 2 - (w * s) / 2;
     const oy = mr.top - gr.top + mr.height / 2 - (h * s) / 2 + OVER;
-    el.style.setProperty("--pw", `${w - 14}px`);
+    el.style.setProperty("--pw", `${w * SCREEN_OF_FRAME}px`);
     el.style.setProperty("--x", `${x}px`);
     el.style.setProperty("--ox", `${ox}px`);
     el.style.setProperty("--oy", `${oy}px`);
@@ -150,10 +155,6 @@ export default function OfficerTools({ children }: { children?: ReactNode }) {
         {canHover && (
           <div ref={lift} className="cr-ot-lift" data-on={on ? "" : undefined} aria-hidden="true">
             <div className="cr-phone" style={{ "--w": "var(--pw)" } as CSSProperties}>
-              <span className="cr-phone-btn" data-side="l" data-b="action" />
-              <span className="cr-phone-btn" data-side="l" data-b="up" />
-              <span className="cr-phone-btn" data-side="l" data-b="down" />
-              <span className="cr-phone-btn" data-side="r" data-b="side" />
               <div className="cr-phone-screen">
                 {loaded &&
                   TILES.map((t, i) => (
@@ -169,8 +170,9 @@ export default function OfficerTools({ children }: { children?: ReactNode }) {
                       playsInline
                     />
                   ))}
-                <span className="cr-phone-island" />
               </div>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img className="cr-phone-frame" src="/kit/phone/frame.webp" alt="" width={700} height={1447} decoding="async" />
             </div>
           </div>
         )}

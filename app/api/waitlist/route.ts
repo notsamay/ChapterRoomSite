@@ -40,7 +40,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "That phone number doesn't look right." }, { status: 422 });
   }
   if (chapter.length < 2 || chapter.length > 160) {
-    return NextResponse.json({ error: "Tell us your chapter." }, { status: 422 });
+    return NextResponse.json({ error: "Tell us your org." }, { status: 422 });
   }
 
   if (school.length < 2 || school.length > 160) {

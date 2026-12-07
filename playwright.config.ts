@@ -9,7 +9,7 @@ import { defineConfig, devices } from "@playwright/test";
 // talks to the real database.
 const PORT = 3210;
 const LIVE_PORT = 3211;
-const LIVE = /portal-live\.spec\.ts/;
+const LIVE = /(portal|auth)-live\.spec\.ts/;
 
 export default defineConfig({
   testDir: "e2e",

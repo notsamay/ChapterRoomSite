@@ -1,0 +1,5 @@
+/* The email-link page (/auth/confirm). Everything else comes from pay.css: same logo, headline,
+   white box and pill button as the other public pages. */
+.cr-auth-alt { margin: 16px 0 0; font-size: 14px; line-height: 1.5; color: rgba(39, 48, 67, 0.7); }
+.cr-site .cr-auth-alt a { color: var(--deep); text-decoration: underline; text-underline-offset: 2px; }
+.cr-auth .cr-pay-form .cr-pay-state + .cr-pay-email { margin-top: 24px; }

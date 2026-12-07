@@ -1,15 +1,16 @@
 import SiteFooter from "@/components/sections/SiteFooter";
+import Faq from "@/components/site/Faq";
 import Hero from "@/components/site/Hero";
 import Hierarchy from "@/components/site/Hierarchy";
+import Highlights from "@/components/site/Highlights";
 import Launch from "@/components/site/Launch";
 import Nav from "@/components/site/Nav";
+import Officers from "@/components/site/Officers";
 import Reveal from "@/components/site/Reveal";
-import { ChatsAndFeeds, Events, Features, Money } from "@/components/site/Rivers";
+import { Features } from "@/components/site/Rivers";
 import Security from "@/components/site/Security";
 import Setup from "@/components/site/Setup";
-import ScrollSnap from "@/components/site/ScrollSnap";
 import Splash from "@/components/site/Splash";
-import WebPortal from "@/components/site/WebPortal";
 
 const structuredData = {
   "@context": "https://schema.org",
@@ -18,7 +19,7 @@ const structuredData = {
   applicationCategory: "BusinessApplication",
   operatingSystem: "iOS, Android",
   description:
-    "Chats, events with location check-in, membership fees with payment plans, excuses, feeds and albums, in one app for student orgs.",
+    "Chats, feeds, events with location check-in, membership fees with payment plans, guest tickets and albums, in one app for student orgs.",
   offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
 };
 
@@ -33,24 +34,25 @@ export default function Home() {
       <Splash />
       <Nav />
       <main>
-        {/* Grounds alternate so no two neighbours share a colour, on every screen size
-            (phones hide Chats and feeds, Events and Money):
-            emerald, ivory, emerald, ivory, emerald, ivory, emerald, black, ivory, black, emerald, then the black footer.
-            The web portal follows Roles: it's where officers use those same role powers from a laptop. */}
+        {/* Grounds alternate so no two neighbours share a colour, on every screen size. The three
+            grounds are the brand kit's: green (cr-g-emerald), ivory (cr-g-ivory) and night
+            (cr-g-black, Security only): green, ivory, green, ivory, green, ivory, night, green,
+            ivory, then the night footer. The CR watermark is on the cover only.
+            The order follows what people ask, in turn: what is it, what does it do, what's it like
+            for officers, how is it organised, how long does it take to set up, is it private,
+            what about cost and timing, and where do I sign up. */}
         <Hero />
         <Features />
-        <ChatsAndFeeds />
-        <Events />
+        <Highlights />
+        <Officers />
         <Hierarchy />
-        <WebPortal />
-        <Money />
-        <Security />
         <Setup />
+        <Security />
+        <Faq />
         <Launch />
       </main>
       <SiteFooter />
       <Reveal />
-      <ScrollSnap />
     </div>
   );
 }

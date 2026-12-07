@@ -26,11 +26,20 @@ Run all of these before you commit. Stop and fix at the first one that fails.
 
 **Site (`e2e/site.spec.ts`):**
 - The home page loads with no errors and no sideways scrolling.
-- On a computer every section fits one screen.
-- The nav's Web portal button opens the portal.
-- Officer tools: hovering a tile shows the phone, and moving off hides it.
-- The web portal section steps through its pages.
+- On a computer every one-screen section (`.cr-page`) fits one screen. Bands (`.cr-band`: Highlights, Officers, Setup, FAQ) are as tall as their content.
+- The nav's Web portal link opens the portal.
+- Officers: the web portal tile and four tools from the app, and the Pause button stops the recordings.
+- Setup has three numbered steps, each with its screen (one green card on a computer, a card per step on a phone), and picking a step holds it.
+- The FAQ opens and closes.
+- Nothing on the home page is called new and no version number shows (4.0 is the first public version).
+- The CR watermark is on the first section only.
+- The web portal tile steps through its pages.
 - Support, privacy and terms load.
+- The cover shows two phones from the 3D model with nothing floating over them, and the recordings play inside the 3D frame.
+- The big phones stand on a still reflection (no live mirror, no blend), recordings play only while on screen, and the setup ring rests until its section is on screen.
+- Every home page section after the cover starts with an eyebrow.
+- Terms and Privacy read like the company documents: the running header, particulars with the last-updated date, the notice, “Section 1” headings, and contents links that all land.
+- The policies match the app: Off, Medium and Max; no fee placeholder; deletion under Profile › Privacy and safety.
 - The copy rules below hold on every page tested.
 
 **Portal (`e2e/portal.spec.ts`):**
@@ -85,17 +94,19 @@ The automated tests use sample data. To check live mode by hand:
 ## 5. Rules for any change
 
 1. **Database:**
-   - Changes to the Supabase database (tables, policies, functions, storage rules, migrations) are Samay's responsibility, and only Samay runs them.
+   - Changes to the Supabase database (tables, policies, functions, storage rules, migrations) are Samay's responsibility. Samay runs them, or Claude runs them through the Supabase MCP with Samay's explicit permission for that change.
    - Code may call the app's existing functions; it must not need new ones without asking.
    - Only the publishable key ever goes in the site, never the secret or service-role key.
 2. **Merge before writing:**
    - Someone else may have edited a file since you last saw it.
    - Read its current version and build your change on top. Never overwrite someone else's work.
-3. **Brand palette only:**
-   - Colours: emerald #123A2E, cream #F6F2E9, sage #4E7A54, light sage #7FA884, white, black, red #E0736B.
-   - The portal uses the app's neutral greys.
-   - No new colours, no gradients on top of gradients, no texture or grain.
-4. **Section backgrounds:** two neighbouring sections on the home page never share a background colour, on computers or on phones. Phones hide some sections, so check both.
+3. **Brand kit only** (the Chapter Room Brand Guide, December 2026, the same look as the Instagram posts and App Store graphics):
+   - Colours: cream #F6F2E9, sage #87A787, emerald #123A2E, the green ground #1F3D31 → #0C1913 → #030605, and the tier ramp (#DFE7D7, #C6D6C1, #ACC5AB, #93B295, #7A9F80). On ivory, the accent is sage #4E7A54 for contrast. Brick is for app alerts only and never appears on the site.
+   - Grounds: the green (`cr-g-emerald`) and ivory (`cr-g-ivory`) grounds carry the kit's corner grid, faint CR watermark and grain; the night ground (`cr-g-black`) is the bottom of the green. Cards are cream at about 5% with a 1.5px border at about 9%. No new colours, no extra glows, no gradients on cards.
+   - The portal keeps the app's neutral greys.
+   - Phones are the 3D iPhone model (`/kit/phone/`), never a drawn frame. Recordings come from the current build on the demo org; keep older clips that show “dues”, Greek-life words or a real organization off the page.
+   - Terms and Privacy are laid out like the company's PDF documents (`components/LegalPage.tsx`, `app/legal.css`): Latin Modern Roman, “Section 1” headings, a particulars table and a notice.
+4. **Section backgrounds:** two neighbouring sections on the home page never share a ground, on computers or on phones. Phones hide some sections, so check both (the order is in `app/page.tsx`).
 5. **Copy:**
    - Write for every kind of student org, with no Greek-life words.
    - Say "membership fees", never "dues".

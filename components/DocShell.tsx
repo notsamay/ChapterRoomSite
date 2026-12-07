@@ -11,17 +11,20 @@ export const DOC_PAGES = [
 ] as const;
 
 /**
- * A page in the site's style that isn't the home page: the floating nav, a deep-green
- * header with a lowercase title, then the page on white.
+ * A page in the site's style that isn't the home page (Support): the floating nav, a header on the
+ * brand kit's green ground with an eyebrow and a lowercase title, then the page on the ivory ground.
+ * Terms and Privacy have their own layout, like the company's PDF documents (LegalPage.tsx).
  */
 export default function DocShell({
   path,
+  eyebrow,
   title,
   lead,
   meta,
   children,
 }: {
   path: (typeof DOC_PAGES)[number]["path"];
+  eyebrow?: string;
   title: string;
   lead?: string;
   meta?: string;
@@ -31,9 +34,9 @@ export default function DocShell({
     <div className="cr-site">
       <Nav base="/" />
       <main>
-        <header className="cr-doc-hero">
-          <div className="cr-hero-glow" aria-hidden="true" />
+        <section className="cr-doc-hero cr-g-emerald">
           <div className="cr-doc-hero-in">
+            {eyebrow && <p className="cr-eyebrow">{eyebrow}</p>}
             <h1>{title}</h1>
             {lead && <p className="cr-doc-lead">{lead}</p>}
             <div className="cr-doc-meta">
@@ -47,8 +50,8 @@ export default function DocShell({
               {meta && <span>{meta}</span>}
             </div>
           </div>
-        </header>
-        {children}
+        </section>
+        <section className="cr-doc-main cr-g-ivory">{children}</section>
       </main>
       <SiteFooter />
     </div>

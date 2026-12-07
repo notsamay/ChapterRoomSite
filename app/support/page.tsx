@@ -13,16 +13,16 @@ const FAQ: { group: string; items: [string, string][] }[] = [
   {
     group: "General",
     items: [
-      ["When does it launch?", "Spring 2027, on iOS and Android. Our first schools go first, then everyone on the waitlist."],
-      ["Is it only for Greek life?", "No. Roles, groups and powers work for any student org: club teams, student government, honor societies."],
+      ["When does it launch?", "Spring 2027, on iPhone and Android, for student orgs at any school. Join the waiting room and we’ll tell you when your org can start."],
+      ["Is it only for Greek life?", "No. Roles, groups and powers work for any student org: clubs, teams, student government, honor societies and Greek chapters."],
     ],
   },
   {
     group: "Membership fees and money",
     items: [
-      ["Where does membership fee money go?", "Straight to your chapter’s own Stripe account, then your chapter’s bank."],
-      ["Can members pay in parts?", "Yes. Officers can offer a payment plan, and members pick pay in full or the plan."],
-      ["What does it cost to pay?", "Any processing fee is shown before you pay."],
+      ["Where does membership fee money go?", "Straight to your org’s own Stripe account, then your org’s bank. Your org always gets the price its officers set."],
+      ["Can members pay in parts?", "Yes. A member asks for a payment plan, an officer approves it, and the member pays each part when it’s due. Members can also send a link so a parent or anyone else pays for them."],
+      ["What does it cost to pay?", "The app is free. When you pay, Stripe’s processing fee and a small Chapter Room service fee are added to the price, and the total is shown before you pay. You can pay by card, Apple Pay or bank account."],
     ],
   },
   {
@@ -30,11 +30,11 @@ const FAQ: { group: string; items: [string, string][] }[] = [
     items: [
       [
         "Can someone screenshot our chats?",
-        "In Medium and Max spaces, a screenshot is logged in the chat and for officers (on Android, from Android 14). On iPhone, screen recordings blur and get logged too. Max watermarks every message with the viewer’s name, blocks saving for everyone, and on Android blocks screenshots outright.",
+        "In Medium and Max spaces, a screenshot is logged with a picture of the screen, a notice goes in the chat, and officers see it (on Android, from Android 14). On iPhone, screen recordings blur and get logged too. Max tiles the viewer’s name over every message and photo, turns off saving, sharing and copying for everyone, and on Android blocks screenshots outright.",
       ],
       [
         "Is my location tracked?",
-        "Only while check-in is open for a required event, to confirm you’re inside its radius. Officers see when you checked in, how accurate the fix was, and the device. Spoofed locations are rejected.",
+        "Only when you tap Check in for an event, or vote in a poll set to Max. The app reads your location once to confirm you’re there, never in the background. For a check-in, the location is kept with your attendance, and officers who manage excuses and payments can see it, along with the time, how accurate the reading was and the device. For a Max poll it isn’t kept. Spoofed locations are rejected.",
       ],
     ],
   },
@@ -42,19 +42,19 @@ const FAQ: { group: string; items: [string, string][] }[] = [
     group: "For officers",
     items: [
       ["How do members join?", "Each role has its own invite code, and it changes every day. Whoever joins with it lands in that role."],
-      ["Can we set it up ourselves?", "Yes. Start a chapter, pick your roles and groups, and send each role its code."],
+      ["Can we set it up ourselves?", "Yes. Tap Start a chapter, pick your roles and groups, and send each role its code. It takes about 20 minutes."],
     ],
   },
 ];
 
 export default function SupportPage() {
   return (
-    <DocShell path="/support" title="support." lead="Questions, a problem in the app, or a request about your data. Here’s how to reach us.">
+    <DocShell path="/support" eyebrow="Chapter Room / help" title="support." lead="Questions, a problem in the app, or a request about your data. Here’s how to reach us.">
       <div className="cr-support">
         <div className="cr-support-cards">
           <section className="cr-card cr-card-cream">
             <h2>email us.</h2>
-            <p>Write to us about anything: a bug, your chapter’s setup, payments or your account.</p>
+            <p>Write to us about anything: a bug, your org’s setup, payments or your account.</p>
             <a className="cr-card-btn" href={`mailto:${EMAIL}`}>
               {EMAIL}
             </a>
@@ -62,7 +62,7 @@ export default function SupportPage() {
           <section className="cr-card">
             <h2>delete your account.</h2>
             <p>
-              You can delete your account yourself, from inside the app, under Settings. You don’t have to email anyone.
+              You can delete your account yourself, from inside the app, under Profile › Privacy and safety. You don’t have to email anyone.
             </p>
             <a className="cr-card-link" href="/privacy#7-how-long-we-keep-information">
               What deleting removes

@@ -484,6 +484,10 @@ export default function GuestBuy({ slug }: { slug: string }) {
         window.location.assign(`/t/${order.current.token}`);
         return;
       }
+      // Settle it and send the tickets email now, from here, instead of waiting for Stripe's
+      // webhook: one more independent path to the email, which is the guest's only copy of the
+      // link once this page is closed. The server sends it at most once whoever asks first.
+      void guestApi({ action: "tickets", token: order.current.token, fresh: true }).catch(() => {});
       setPaid({
         token: order.current.token,
         listed: order.current.listed,
