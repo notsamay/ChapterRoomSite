@@ -20,17 +20,21 @@ export default function Nav({ base = "" }: { base?: string }) {
   const [open, setOpen] = useState(false);
   const close = () => setOpen(false);
 
-  // The menu closes with Escape, or once you scroll the page away from it.
+  // The menu closes with Escape, a tap anywhere outside the nav, or once you scroll the page away
+  // from it.
   useEffect(() => {
     if (!open) return;
     const y0 = window.scrollY;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
     const onScroll = () => Math.abs(window.scrollY - y0) > 60 && setOpen(false);
+    const onDown = (e: PointerEvent) => !(e.target as Element | null)?.closest?.(".cr-nav") && setOpen(false);
     window.addEventListener("keydown", onKey);
     window.addEventListener("scroll", onScroll, { passive: true });
+    document.addEventListener("pointerdown", onDown);
     return () => {
       window.removeEventListener("keydown", onKey);
       window.removeEventListener("scroll", onScroll);
+      document.removeEventListener("pointerdown", onDown);
     };
   }, [open]);
 
@@ -41,29 +45,34 @@ export default function Nav({ base = "" }: { base?: string }) {
   // The nav takes the colour of the section under it: emerald, ivory or black.
   const [ground, setGround] = useState<"emerald" | "ivory" | "black">("emerald");
   useEffect(() => {
-    const read = () => {
-      const probe = 40; // the middle of the nav bar
-      const els = Array.from(document.querySelectorAll<HTMLElement>("main > section, footer"));
-      const under = els.find((el) => {
-        const r = el.getBoundingClientRect();
-        return el.offsetHeight > 0 && r.top <= probe && r.bottom > probe;
-      });
-      if (!under) return setGround("emerald");
-      if (under.tagName === "FOOTER" || under.classList.contains("cr-g-black")) setGround("black");
-      else if (under.classList.contains("cr-g-ivory")) setGround("ivory");
-      else setGround("emerald");
+    // The browser says when a section crosses the line through the middle of the nav bar (40px down);
+    // the nav used to measure every section itself on every frame of a scroll.
+    const PROBE = 40;
+    let io: IntersectionObserver | undefined;
+    const watch = () => {
+      io?.disconnect();
+      const under = new Set<Element>();
+      io = new IntersectionObserver(
+        (entries) => {
+          for (const e of entries) {
+            if (e.isIntersecting) under.add(e.target);
+            else under.delete(e.target);
+          }
+          // Two at once only as one hands over to the next: the lower one is coming in under the nav.
+          const el = Array.from(under).pop();
+          if (el && (el.tagName === "FOOTER" || el.classList.contains("cr-g-black"))) setGround("black");
+          else if (el?.classList.contains("cr-g-ivory")) setGround("ivory");
+          else setGround("emerald");
+        },
+        { rootMargin: `-${PROBE}px 0px -${Math.max(0, window.innerHeight - PROBE - 1)}px 0px` }
+      );
+      document.querySelectorAll("main > section, footer").forEach((s) => io!.observe(s));
     };
-    let raf = 0;
-    const onScroll = () => {
-      if (!raf) raf = requestAnimationFrame(() => ((raf = 0), read()));
-    };
-    read();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", onScroll);
+    watch();
+    window.addEventListener("resize", watch);
     return () => {
-      window.removeEventListener("scroll", onScroll);
-      window.removeEventListener("resize", onScroll);
-      cancelAnimationFrame(raf);
+      window.removeEventListener("resize", watch);
+      io?.disconnect();
     };
   }, []);
   useEffect(() => {
@@ -109,10 +118,12 @@ export default function Nav({ base = "" }: { base?: string }) {
           <span className="cr-brand-on-dark">
             <img className="cr-lockup" src="/kit/lockup-on-emerald.png" alt="chapter room" width={480} height={74} />
           </span>
-          {/* The same lockup for light grounds; the two cross-fade as the nav changes colour. */}
+          {/* The same lockup for light grounds; the two cross-fade as the nav changes colour.
+              Low priority: it only shows once the nav is over an ivory section, so it shouldn't
+              compete with the first screen (or be preloaded ahead of it). */}
           <span className="cr-brand-on-light" aria-hidden="true">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img className="cr-lockup-light" src="/kit/lockup-on-ivory.png" alt="" width={480} height={74} />
+            <img className="cr-lockup-light" src="/kit/lockup-on-ivory.png" alt="" width={480} height={74} fetchPriority="low" />
           </span>
         </a>
         <nav aria-label="Main" className="cr-nav-links">

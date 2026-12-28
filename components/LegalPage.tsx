@@ -1,6 +1,7 @@
 import localFont from "next/font/local";
 import Link from "next/link";
 import SiteFooter from "@/components/sections/SiteFooter";
+import FontPreload from "@/components/site/FontPreload";
 import Nav from "@/components/site/Nav";
 import PrintButton from "@/components/PrintButton";
 import { DOC_PAGES } from "@/components/DocShell";
@@ -80,6 +81,9 @@ export default function LegalPage({ slug }: { slug: LegalSlug }) {
 
   return (
     <div className={`cr-site cr-legal ${latinModern.variable} ${latinModernTitle.variable}`}>
+      {/* The policy pills and Print above the paper: when their font landed late they wrapped
+          differently and the whole paper jumped (on a phone, most of the screen shifted). */}
+      <FontPreload faces={["commissioner-600"]} />
       <Nav base="/" />
       <main>
         <section className="cr-lg-desk cr-g-ivory">

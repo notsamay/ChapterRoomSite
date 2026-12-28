@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
+import FontPreload from "@/components/site/FontPreload";
 import Shell from "@/components/portal/Shell";
 import { PortalProvider } from "@/components/portal/store";
 import { themeScript } from "@/components/portal/theme";
@@ -21,11 +22,17 @@ export const viewport: Viewport = {
   colorScheme: "light dark",
 };
 
+// Where the org is read from: connecting while the page's own files arrive saves the first read
+// the wait for it.
+const DATA = process.env.NEXT_PUBLIC_SUPABASE_URL;
+
 export default function PortalLayout({ children }: { children: ReactNode }) {
   // suppressHydrationWarning: the inline script sets data-theme on this element before React loads.
   return (
     <div className="pt-root" suppressHydrationWarning>
       <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+      <FontPreload faces={["cabinet-800", "commissioner-400", "commissioner-500", "commissioner-600"]} />
+      {DATA && <link rel="preconnect" href={DATA} crossOrigin="anonymous" />}
       <PortalProvider>
         <Shell>{children}</Shell>
       </PortalProvider>

@@ -1,3 +1,4 @@
+import FontPreload from "./FontPreload";
 import HeroParallax from "./HeroParallax";
 import Title from "./Title";
 
@@ -11,6 +12,14 @@ import Title from "./Title";
 export default function Hero() {
   return (
     <section id="top" className="cr-hero cr-cover cr-g-emerald">
+      {/* Loading (Dec 7): the cover's two backgrounds are only found once the stylesheet has
+          arrived, so they came in late on a phone. The grain is on the splash and every green and
+          ivory ground; the faint CR is the largest thing on the first screen, so it is what the
+          browser times as the page's main paint. React moves these into the head. */}
+      <link rel="preload" as="image" href="/kit/ground/grain-emerald.webp" fetchPriority="high" />
+      <link rel="preload" as="image" href="/kit/cr-mark-cream.webp" fetchPriority="high" />
+      {/* The headline and the line under it: the largest words on the first screen. */}
+      <FontPreload faces={["cabinet-900", "commissioner-500"]} />
       <div className="cr-hero-grid">
         <div className="cr-hero-copy">
           <Title as="h1" className="cr-hero-title" text="run your whole org / from one place." />

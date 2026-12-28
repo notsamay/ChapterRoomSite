@@ -10,6 +10,27 @@ const useIsoLayoutEffect = typeof window === "undefined" ? useEffect : useLayout
 /** Within this far of the screen, a recording loads its poster and video. */
 const NEAR = 1000;
 
+/** The page is still once it hasn't scrolled for this long. */
+const STILL_MS = 120;
+let scrolledAt = -Infinity;
+if (typeof window !== "undefined") window.addEventListener("scroll", () => (scrolledAt = performance.now()), { passive: true });
+
+/**
+ * Runs [fn] as soon as the page is still, straight away if it already is. Returns a way to call it off.
+ * Starting a recording means starting a video decoder, which drops frames if it happens mid-scroll;
+ * until then the poster shows, which is the recording's own first frame.
+ */
+function whenStill(fn: () => void) {
+  let timer = 0;
+  const check = () => {
+    const left = scrolledAt + STILL_MS - performance.now();
+    if (left <= 0) fn();
+    else timer = window.setTimeout(check, left);
+  };
+  check();
+  return () => window.clearTimeout(timer);
+}
+
 /**
  * A muted, looping recording that only plays while it is on screen.
  * With `restartKey`, it starts again from the top whenever the key changes
@@ -17,7 +38,8 @@ const NEAR = 1000;
  *
  * Nothing loads until the recording is near the screen (`eager` loads it straight away, for the
  * hero). Recordings in sections a phone hides never load at all, and the ones further down the page
- * wait until you scroll towards them. The poster shows first; the video only plays on screen.
+ * wait until you scroll towards them. The poster shows first; the video only plays on screen, and
+ * starts once the page is still.
  */
 export default function AutoVideo({
   clip,
@@ -75,17 +97,22 @@ export default function AutoVideo({
     if (!video || !near) return;
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (reduce) return;
+    let off = () => {};
     const io = new IntersectionObserver(
       ([entry]) => {
         visible.current = entry.isIntersecting;
-        if (entry.isIntersecting && playing) video.play().catch(() => {});
+        off();
+        if (entry.isIntersecting && playing) off = whenStill(() => void video.play().catch(() => {}));
         else video.pause();
       }
       // No margin: a recording plays only while some of it is on screen. (It used to start 200px
       // early, so the first one was already playing under the cover where nobody could see it.)
     );
     io.observe(video);
-    return () => io.disconnect();
+    return () => {
+      off();
+      io.disconnect();
+    };
   }, [playing, near]);
 
   useEffect(() => {

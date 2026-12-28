@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { PICK_SCHOOL } from "./MapPicker";
 
 type Status = { state: "idle" | "sending" | "done" } | { state: "error"; message: string };
@@ -54,6 +54,18 @@ export default function WaitingRoom() {
 
   const sending = status.state === "sending";
 
+  // A phone's Return key says "next" on the first three fields, so it goes to the next field there
+  // instead of sending a half-filled form. On Phone it sends.
+  function onKeyDown(event: KeyboardEvent<HTMLFormElement>) {
+    const field = event.target;
+    if (event.key !== "Enter" || event.nativeEvent.isComposing || !(field instanceof HTMLInputElement)) return;
+    const fields = Array.from(event.currentTarget.querySelectorAll<HTMLInputElement>("input[enterkeyhint=next]"));
+    const at = fields.indexOf(field);
+    if (at === -1) return;
+    event.preventDefault();
+    (fields[at + 1] ?? event.currentTarget.querySelector<HTMLInputElement>('input[name="phone"]'))?.focus();
+  }
+
   return (
     <div id="join" ref={card} className="cr-cta" data-reveal>
       <div className="cr-head" style={{ gap: 10 }}>
@@ -67,7 +79,7 @@ export default function WaitingRoom() {
           You’re in the waiting room{typed ? ` for ${typed}` : ""}.
         </p>
       ) : (
-        <form className="cr-form" onSubmit={onSubmit} noValidate>
+        <form className="cr-form" onSubmit={onSubmit} onKeyDown={onKeyDown} noValidate>
           <label className="cr-field">
             School
             <input
@@ -75,6 +87,8 @@ export default function WaitingRoom() {
               type="text"
               placeholder="Type your school"
               autoComplete="off"
+              autoCapitalize="words"
+              enterKeyHint="next"
               required
               disabled={sending}
               value={school}
@@ -84,15 +98,15 @@ export default function WaitingRoom() {
           </label>
           <label className="cr-field">
             Org
-            <input name="chapter" type="text" placeholder="Your org or chapter" autoComplete="organization" required disabled={sending} />
+            <input name="chapter" type="text" placeholder="Your org or chapter" autoComplete="organization" autoCapitalize="words" enterKeyHint="next" required disabled={sending} />
           </label>
           <label className="cr-field">
             Email
-            <input name="email" type="email" placeholder="you@example.com" autoComplete="email" required disabled={sending} />
+            <input name="email" type="email" placeholder="you@example.com" autoComplete="email" autoCapitalize="none" spellCheck={false} enterKeyHint="next" required disabled={sending} />
           </label>
           <label className="cr-field">
             Phone
-            <input name="phone" type="tel" inputMode="tel" placeholder="(555) 555-0123" autoComplete="tel" required disabled={sending} />
+            <input name="phone" type="tel" inputMode="tel" placeholder="(555) 555-0123" autoComplete="tel" enterKeyHint="send" required disabled={sending} />
           </label>
           {/* Honeypot: hidden from people, irresistible to bots. */}
           <input type="text" name="company" tabIndex={-1} autoComplete="off" aria-hidden="true" className="cr-honeypot" />

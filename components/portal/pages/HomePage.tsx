@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { can, feeFor, fullName, money, owesFee, sections } from "../data";
+import { can, countsOf, feeFor, fullName, memberOf, money, owesFee, roleOf, sections } from "../data";
 import { usePortal } from "../store";
 import { ago, Avatar, Icon, type IconName, PageHead, plural, relDay, time, until, when } from "../ui";
 
@@ -34,7 +34,7 @@ export default function HomePage() {
   const now = Date.now();
   const lastSeen = useLastSeen();
   const [allActivity, setAllActivity] = useState(false);
-  const me = chapter.members.find((m) => m.id === chapter.meId)!;
+  const me = memberOf(chapter, chapter.meId)!;
   const see = sections(chapter);
   const w = chapter.waiting;
 
@@ -60,11 +60,11 @@ export default function HomePage() {
   const last = past.find((e) => e.mandatory && e.audienceRoles.length === 0) ?? past.find((e) => e.mandatory);
   // Excuses waiting, by event, soonest first: "4 for General Meeting on Sat".
   const byEvent = chapter.events
-    .map((e) => ({ e, n: e.rsvps.filter((r) => r.excuse?.status === "pending").length }))
+    .map((e) => ({ e, n: countsOf(e).waiting }))
     .filter((x) => x.n)
     .sort((a, b) => a.e.startsAt - b.e.startsAt);
   const lastRate = last
-    ? Math.round((last.rsvps.filter((r) => r.attendance === "present" || r.attendance === "late").length / Math.max(1, last.rsvps.length)) * 100)
+    ? Math.round((countsOf(last).came / Math.max(1, last.rsvps.length)) * 100)
     : null;
   const upcoming = chapter.events.filter((e) => e.startsAt >= now).sort((a, b) => a.startsAt - b.startsAt).slice(0, 4);
   const unreviewed = w ? (w.screenshots ?? 0) + (w.recordings ?? 0) + (w.exports ?? 0) : chapter.security.filter((s) => !s.reviewed).length;
@@ -72,7 +72,7 @@ export default function HomePage() {
   const plansWaiting = w?.plan_requests ?? 0;
   const groupAsks = w ? (w.group_requests ?? 0) : (chapter.groupRequests ?? []).length;
   const expiring = see.roles ? chapter.codes.filter((c) => c.expiresAt - now < 6 * 3_600_000) : [];
-  const roleName = (id: string) => chapter.roles.find((r) => r.id === id)?.name ?? "";
+  const roleName = (id: string) => roleOf(chapter, id)?.name ?? "";
 
   // What changed since this browser last opened Home (or in the last day, the first time).
   const since = lastSeen ?? now - 86_400_000;

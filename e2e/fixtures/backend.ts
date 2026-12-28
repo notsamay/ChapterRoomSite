@@ -8,6 +8,8 @@ import { DROPPED, makeTables, NOT_YET, POLL_RESULTS, PEOPLE, ROLES, SPACES, STAT
 // it refuses a select that names a column a migration removed or hasn't added yet.
 
 export const SB = "https://e2e-fake.supabase.co";
+/** Supabase's default cap on the rows in one answer. */
+export const MAX_ROWS = 1000;
 
 export type Sent = { method: string; path: string; table?: string; fn?: string; select?: string; query: URLSearchParams; body: Row | null };
 type Answer = { status?: number; json?: unknown } | undefined;
@@ -113,10 +115,12 @@ export class FakeSupabase {
         list = list.filter((r) => set.includes(String(r[k])));
       }
     }
-    const limit = Number(url.searchParams.get("limit") ?? 0);
-    if (limit) list = list.slice(0, limit);
+    // Like the real server, never more than MAX_ROWS in one answer, and no error to say so.
+    const total = list.length;
+    const from = Number(url.searchParams.get("offset") ?? 0);
+    list = list.slice(from, from + Math.min(Number(url.searchParams.get("limit") ?? MAX_ROWS), MAX_ROWS));
     const shaped = cols.includes("*") ? list : list.map((r) => Object.fromEntries(cols.filter((c) => c in r).map((c) => [c, r[c]])));
-    return reply(200, shaped, { "content-range": `0-${Math.max(0, shaped.length - 1)}/${shaped.length}` });
+    return reply(200, shaped, { "content-range": `${shaped.length ? `${from}-${from + shaped.length - 1}` : "*"}/${(req.headers()["prefer"] ?? "").includes("count=exact") ? total : "*"}` });
   }
 
   private rpc(fn: string, body: Row): Answer {

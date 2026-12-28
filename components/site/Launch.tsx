@@ -1,4 +1,4 @@
-import { CAMPUSES, GRID_HEAT, SCHOOLS } from "./map-data";
+import { CAMPUSES, SCHOOLS } from "./map-data";
 import MapPicker from "./MapPicker";
 import WaitingRoom from "./WaitingRoom";
 import Title from "./Title";
@@ -48,10 +48,9 @@ function LaunchMap() {
         role="group"
         aria-label="Dot map of the United States with a dot for each school. Choose a school to add it to the waiting room."
       >
-        {/* The dot grid, darker where the schools are and fading out where there are none. */}
-        {GRID_HEAT.map(([o, d]) => (
-          <path key={o} d={d} fill="none" stroke={DEEP} strokeOpacity={o} strokeWidth={4.4} strokeLinecap="round" style={{ pointerEvents: "none" }} />
-        ))}
+        {/* The dot grid (darker where the schools are, fading out where there are none) is a picture
+            behind this drawing, .cr-map in site.css. As paths it was a quarter of the page's HTML and
+            thousands of shapes to draw. scripts/make-map-dots.mjs makes it from GRID_HEAT. */}
         {ALL.map((s, i) => {
           const sub = "Click to join the waiting room";
           const w = widthFor(s.name, sub);

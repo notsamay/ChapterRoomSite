@@ -1,3 +1,4 @@
+import type { Viewport } from "next";
 import SiteFooter from "@/components/sections/SiteFooter";
 import Faq from "@/components/site/Faq";
 import Hero from "@/components/site/Hero";
@@ -11,6 +12,11 @@ import { Features } from "@/components/site/Rivers";
 import Security from "@/components/site/Security";
 import Setup from "@/components/site/Setup";
 import Splash from "@/components/site/Splash";
+import SplashMark from "@/components/site/SplashMark";
+
+// Notched phones: the page runs under the notch and the home indicator, and site.css keeps the
+// words clear of them (the "mobile" block). Merged with the root layout's viewport.
+export const viewport: Viewport = { viewportFit: "cover" };
 
 const structuredData = {
   "@context": "https://schema.org",
@@ -31,7 +37,9 @@ export default function Home() {
         // Static, author-controlled object — no user input reaches this.
         dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
       />
-      <Splash />
+      <Splash>
+        <SplashMark />
+      </Splash>
       <Nav />
       <main>
         {/* Grounds alternate so no two neighbours share a colour, on every screen size. The three

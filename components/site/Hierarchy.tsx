@@ -35,6 +35,12 @@ const GROUPS: { name: string; only?: string }[] = [
 
 const py = (y: number) => `${(y / 844) * 100}%`;
 
+// Each capture comes at 780 and 560 wide. The phones are about 130–155px wide on a phone and 220–
+// 260px on a computer, so phones take the 560 (still more pixels than their screens show) and
+// computers the 780.
+const shotSet = (file: string) => `/kit/${file}-560.webp 560w, /kit/${file}.webp 780w`;
+const SHOT_SIZES = "(max-width: 760px) 160px, 300px";
+
 function Frame({ children, label }: { children: ReactNode; label: string }) {
   return (
     <div className="cr-rp-frame" role="img" aria-label={label}>
@@ -86,7 +92,7 @@ export default function Hierarchy() {
           <div className="cr-rp-col">
             <Frame label="Roles and powers: President, Vice President, Treasurer, Events Chair, Member and New Member, highest first, each with its powers">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img className="cr-rp-shot" src="/kit/roles-powers.webp" alt="" width={780} height={1688} loading="lazy" />
+              <img className="cr-rp-shot" src="/kit/roles-powers.webp" srcSet={shotSet("roles-powers")} sizes={SHOT_SIZES} alt="" width={780} height={1688} loading="lazy" />
               {/* The picked row stays clear; the rest of the list fades back a little. */}
               <span className="cr-rp-ring" style={{ top: py(on.y + 4), height: py(ROW_H - 8) }} aria-hidden="true" />
               <div className="cr-rp-rows" role="tablist" aria-label="Roles">
@@ -117,6 +123,8 @@ export default function Hierarchy() {
                   className="cr-rp-shot"
                   data-on={i === current}
                   src={`/kit/${r.file}.webp`}
+                  srcSet={shotSet(r.file)}
+                  sizes={SHOT_SIZES}
                   alt=""
                   width={780}
                   height={1688}

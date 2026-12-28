@@ -10,8 +10,10 @@ import { useAutoTabs, useInView } from "./useAutoTabs";
 // capture at the positions measured from it. Picking a step holds it.
 // On a phone: the three steps one under the other, each with its own card. Nothing to swipe.
 //
-// The captures are 390 × 844 points. Each step shows the rows from `top` to `bottom` (measured
-// with OCR so no step shows the fraternity row of the org types or the Admin label under the codes).
+// The captures are 390 × 844 points, taken from the app at 3x on Dec 7 (the -1170 files, with -780
+// copies for 2x; the older onb-*.webp captures came from an earlier layout, so the two sets never
+// share a srcset). Each step shows the rows from `top` to `bottom` (measured so no step shows the
+// fraternity row of the org types or the Admin label under the codes).
 type Step = { when: string; title: string; line: string; file: string; alt: string; ms: number; top: number; bottom: number };
 const STEPS: Step[] = [
   {
@@ -42,7 +44,7 @@ const STEPS: Step[] = [
     alt: "Join with a code: eight boxes and Paste code",
     ms: 3800,
     top: 225,
-    bottom: 437,
+    bottom: 440,
   },
 ];
 const DURATIONS = STEPS.map((s) => s.ms);
@@ -53,19 +55,19 @@ const py = (y: number) => `${(y / 844) * 100}%`;
 
 // Step 2: each role's code appears where it says "Make code" (rows at 274, 346, 418 and 490 pt).
 const CODES = [
-  { y: 274, code: "EX4H9TNB", bg: "#1a4035" },
-  { y: 346, code: "OF7K2QDM", bg: "#163e32" },
+  { y: 274, code: "EX4H9TNB", bg: "#194034" },
+  { y: 346, code: "OF7K2QDM", bg: "#173e32" },
   { y: 418, code: "ME9P3XRA", bg: "#143c30" },
   { y: 490, code: "NM2T8WCE", bg: "#143b2f" },
 ];
-// Step 3: a code types itself into the eight boxes (x from the capture, y 316–362 pt).
-const BOXES = [43, 81.7, 120.3, 159, 197.7, 236, 274.7, 313.3];
+// Step 3: a code types itself into the eight boxes (x from the capture, y 316–365 pt).
+const BOXES = [35, 75.7, 116, 156.7, 197.3, 238, 278.7, 319.3];
 const TYPED = "OF7K2QDM";
 
 function Live({ step }: { step: number }) {
   if (step === 0)
     // The primary button breathes, as the next thing to tap.
-    return <span className="cr-live-ring" style={{ left: px(24), top: py(744), width: px(342), height: py(50) }} />;
+    return <span className="cr-live-ring" style={{ left: px(16), top: py(738), width: px(358), height: py(56) }} />;
   if (step === 1)
     return (
       <>
@@ -73,7 +75,7 @@ function Live({ step }: { step: number }) {
           <span
             key={c.code}
             className="cr-live-code"
-            style={{ left: px(282), top: py(c.y - 10), width: px(86), height: py(20), background: c.bg, "--d": `${300 + i * 450}ms` } as CSSProperties}
+            style={{ left: px(290), top: py(c.y - 10), width: px(86), height: py(20), background: c.bg, "--d": `${300 + i * 450}ms` } as CSSProperties}
           >
             {c.code}
           </span>
@@ -86,7 +88,7 @@ function Live({ step }: { step: number }) {
         <span
           key={x}
           className="cr-live-key"
-          style={{ left: px(x), top: py(316), width: px(33.4), height: py(46), "--d": `${300 + i * 160}ms` } as CSSProperties}
+          style={{ left: px(x), top: py(316), width: px(35.1), height: py(49), "--d": `${300 + i * 160}ms` } as CSSProperties}
         >
           {TYPED[i]}
         </span>
@@ -103,7 +105,15 @@ function Shot({ s, i, live, liveKey }: { s: Step; i: number; live: boolean; live
     <div className="cr-setup-shot" style={{ aspectRatio: `390 / ${h}` }}>
       <div className="cr-setup-capture" style={{ top: `${(-s.top / h) * 100}%`, height: `${(844 / h) * 100}%` }}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={`/kit/${s.file}.webp`} alt={s.alt} width={780} height={1688} loading="lazy" />
+        <img
+          src={`/kit/${s.file}-780.webp`}
+          srcSet={`/kit/${s.file}-780.webp 780w, /kit/${s.file}-1170.webp 1170w`}
+          sizes="(max-width: 760px) calc(100vw - 64px), 420px"
+          alt={s.alt}
+          width={780}
+          height={1688}
+          loading="lazy"
+        />
         {live && (
           <span key={liveKey} className="cr-live" aria-hidden="true">
             <Live step={i} />

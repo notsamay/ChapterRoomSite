@@ -1,10 +1,10 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { useState } from "react";
-import { attendanceRate, can, canArchive, CREATE_EVENTS, excusesBy, fullName, isTop, scopeLabel, sections, type AttendanceStatus, type Chapter, type OrgEvent, type Rsvp } from "../data";
+import { memo, useDeferredValue, useMemo, useState } from "react";
+import { attendanceRate, byName, can, canArchive, countsOf, CREATE_EVENTS, excusesBy, fullName, isTop, memberOf, scopeLabel, sections, type AttendanceStatus, type Chapter, type Member, type OrgEvent, type Rsvp } from "../data";
 import { usePortal } from "../store";
-import { ago, Avatar, Badge, Button, Empty, Gate, MemberLink, Modal, PageHead, SearchBox, Tabs, downloadCsv, plural, relDay, time, when } from "../ui";
+import { ago, Avatar, Badge, Button, Empty, Gate, MemberLink, Modal, PageHead, SearchBox, Tabs, downloadCsv, plural, relDay, time, useStaged, useSteady, when } from "../ui";
 
 // Events and attendance. Pick an event: a past one shows its attendance sheet (on time, late,
 // excused, missed), which an officer can correct after the fact; one coming up shows who's going
@@ -25,7 +25,7 @@ const MARKS: { id: AttendanceStatus; label: string }[] = [
   { id: "excused", label: "Excused" },
   { id: "absent", label: "Missed" },
 ];
-const pendingIn = (e: OrgEvent) => e.rsvps.filter((r) => r.excuse?.status === "pending").length;
+const pendingIn = (e: OrgEvent) => countsOf(e).waiting;
 const day = (t: number) => when(t, { weekday: "short", month: "short", day: "numeric" });
 
 export default function EventsPage() {
@@ -49,6 +49,7 @@ function EventsInner() {
   const sorted = [...chapter.events].filter((e) => !!e.archived === archivedView).sort((a, b) => a.startsAt - b.startsAt);
   const upcoming = sorted.filter((e) => e.startsAt >= now);
   const past = sorted.filter((e) => e.startsAt < now).reverse();
+  const pastShown = useStaged(past, 12);
   const pending = chapter.events.reduce((n, e) => n + pendingIn(e), 0);
   const [q, setQ] = useState(qs.get("q") ?? "");
 
@@ -68,6 +69,7 @@ function EventsInner() {
   };
 
   const event = sorted.find((e) => e.id === qs.get("event")) ?? past[0] ?? upcoming[0];
+  const pick = useSteady((id: string) => go({ event: id }));
 
   return (
     <div className="pt-page">
@@ -90,13 +92,13 @@ function EventsInner() {
           <nav className="pt-card pt-ev-list" aria-label="Events">
             <h3>Coming up</h3>
             {upcoming.length ? (
-              upcoming.map((e) => <EventRow key={e.id} e={e} on={e.id === event?.id} onClick={() => go({ event: e.id })} />)
+              upcoming.map((e) => <EventRow key={e.id} e={e} on={e.id === event?.id} onPick={pick} />)
             ) : (
               <p className="pt-muted pt-ev-none">Nothing scheduled. Events are made in the app.</p>
             )}
             <h3>Past</h3>
-            {past.map((e) => (
-              <EventRow key={e.id} e={e} on={e.id === event?.id} onClick={() => go({ event: e.id })} />
+            {pastShown.map((e) => (
+              <EventRow key={e.id} e={e} on={e.id === event?.id} onPick={pick} />
             ))}
             {(archived.length > 0 || archivedView) && (
               <button type="button" className="pt-add pt-ev-archived" aria-pressed={archivedView} onClick={() => setArchivedView((v) => !v)}>
@@ -117,13 +119,11 @@ function EventsInner() {
   );
 }
 
-function EventRow({ e, on, onClick }: { e: OrgEvent; on: boolean; onClick: () => void }) {
+const EventRow = memo(function EventRow({ e, on, onPick }: { e: OrgEvent; on: boolean; onPick: (id: string) => void }) {
   const past = e.startsAt < Date.now();
-  const came = e.rsvps.filter((r) => r.attendance === "present" || r.attendance === "late").length;
-  const going = e.rsvps.filter((r) => r.status === "going").length;
-  const waiting = pendingIn(e);
+  const { came, going, waiting } = countsOf(e);
   return (
-    <button type="button" className="pt-ev" aria-current={on} onClick={onClick}>
+    <button type="button" className="pt-ev" aria-current={on} onClick={() => onPick(e.id)}>
       <span className="pt-date">
         <small>{when(e.startsAt, { month: "short" })}</small>
         <b>{new Date(e.startsAt).getDate()}</b>
@@ -138,7 +138,7 @@ function EventRow({ e, on, onClick }: { e: OrgEvent; on: boolean; onClick: () =>
       </span>
     </button>
   );
-}
+});
 
 type Filter = "all" | AttendanceStatus | "going" | "not_going" | "none" | "waiting";
 
@@ -147,21 +147,28 @@ function Sheet({ e, q, setQ, onExcuses }: { e: OrgEvent; q: string; setQ: (v: st
   const c = p.chapter;
   // set_attendance_status: the attendance power, and never on yourself unless you hold the top role.
   const canMark = can(c, CREATE_EVENTS);
-  const iAmTop = isTop(c, c.members.find((m) => m.id === c.meId)?.roleId);
+  const iAmTop = isTop(c, memberOf(c, c.meId)?.roleId);
   const markable = (memberId: string) => canMark && (memberId !== c.meId || iAmTop);
   const past = e.startsAt < Date.now();
   const [filter, setFilter] = useState<Filter>("all");
-  const member = (id: string) => c.members.find((m) => m.id === id);
-  const all = e.rsvps
-    .map((r) => ({ r, m: member(r.memberId) }))
-    .filter((x) => x.m)
-    .sort((a, b) => fullName(a.m!).localeCompare(fullName(b.m!)));
+  const all = useMemo(
+    () =>
+      e.rsvps
+        .map((r) => ({ r, m: memberOf(c, r.memberId) }))
+        .filter((x): x is { r: Rsvp; m: Member } => !!x.m)
+        .sort((a, b) => byName(a.m, b.m)),
+    // The rows depend on the event's list and the roster, not on the rest of the org.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [e.rsvps, c.members]
+  );
   const matches = (r: Rsvp, f: Filter) =>
     f === "all" ||
     (past ? r.attendance === f : f === "going" ? r.status === "going" : f === "not_going" ? r.status === "not_going" : f === "waiting" ? r.excuse?.status === "pending" : !r.status);
-  const needle = q.trim().toLowerCase();
-  const rows = all.filter(({ r, m }) => matches(r, filter) && (!needle || fullName(m!).toLowerCase().includes(needle)));
-  const count = (f: Filter) => e.rsvps.filter((r) => matches(r, f)).length;
+  const needle = useDeferredValue(q).trim().toLowerCase();
+  const rows = all.filter(({ r, m }) => matches(r, filter) && (!needle || fullName(m).toLowerCase().includes(needle)));
+  const shown = useStaged(rows, 14);
+  const count = (f: Filter) => (f === "all" ? e.rsvps.length : e.rsvps.reduce((n, r) => n + (matches(r, f) ? 1 : 0), 0));
+  const mark = useSteady((memberId: string, status: AttendanceStatus) => p.setAttendance(e.id, memberId, status));
   const total = Math.max(1, e.rsvps.length);
   const audience = e.audienceRoles.length ? scopeLabel(c, e.audienceRoles, []) : "Everyone";
   const waiting = pendingIn(e);
@@ -176,7 +183,7 @@ function Sheet({ e, q, setQ, onExcuses }: { e: OrgEvent; q: string; setQ: (v: st
     downloadCsv(`${e.title} ${when(e.startsAt, { month: "numeric", day: "numeric", year: "numeric" })}.csv`, [
       ["Name", past ? "Attendance" : "RSVP", "Checked in", "Excuse"],
       ...all.map(({ r, m }) => [
-        fullName(m!),
+        fullName(m),
         past ? (MARKS.find((x) => x.id === r.attendance)?.label ?? "Not marked") : r.status === "going" ? "Going" : r.status === "not_going" ? "Not going" : "No reply",
         r.checkedInAt ? time(r.checkedInAt) : "",
         r.excuse ? `${r.excuse.category}: ${r.excuse.note} (${r.excuse.status})` : "",
@@ -252,66 +259,8 @@ function Sheet({ e, q, setQ, onExcuses }: { e: OrgEvent; q: string; setQ: (v: st
             </tr>
           </thead>
           <tbody>
-            {rows.map(({ r, m }, i) => (
-              <tr key={r.memberId}>
-                <td>
-                  <span className="pt-person">
-                    <Avatar name={fullName(m!)} size={28} tone={i} />
-                    <MemberLink id={m!.id}>
-                      <b>{fullName(m!)}</b>
-                    </MemberLink>
-                  </span>
-                </td>
-                <td>
-                  {past && !markable(r.memberId) ? (
-                    r.attendance ? (
-                      <Badge tone={r.attendance === "present" ? "good" : r.attendance === "late" ? "warn" : r.attendance === "absent" ? "bad" : "neutral"}>{MARKS.find((x) => x.id === r.attendance)?.label}</Badge>
-                    ) : (
-                      <span className="pt-muted">Not marked</span>
-                    )
-                  ) : past ? (
-                    <span className="pt-seg" role="radiogroup" aria-label={`Attendance for ${fullName(m!)}`}>
-                      {MARKS.map((mk) => (
-                        <button
-                          key={mk.id}
-                          type="button"
-                          role="radio"
-                          aria-checked={r.attendance === mk.id}
-                          data-k={mk.id}
-                          onClick={() => r.attendance !== mk.id && p.setAttendance(e.id, r.memberId, mk.id)}
-                        >
-                          {mk.label}
-                        </button>
-                      ))}
-                    </span>
-                  ) : r.status === "going" ? (
-                    <Badge tone="good">Going</Badge>
-                  ) : r.status === "not_going" ? (
-                    <Badge tone="neutral">Not going</Badge>
-                  ) : (
-                    <span className="pt-muted">No reply</span>
-                  )}
-                </td>
-                <td className="pt-hide-s">
-                  {past ? (
-                    r.checkedInAt ? (
-                      <span className="pt-muted">{time(r.checkedInAt)}</span>
-                    ) : r.excuse ? (
-                      <span className="pt-muted" title={r.excuse.note}>
-                        {r.excuse.category} excuse
-                      </span>
-                    ) : (
-                      <span className="pt-muted">Didn’t check in</span>
-                    )
-                  ) : r.excuse ? (
-                    <Badge tone={r.excuse.status === "pending" ? "warn" : r.excuse.status === "approved" ? "good" : "bad"}>
-                      {r.excuse.category} · {r.excuse.status === "pending" ? "waiting" : r.excuse.status === "approved" ? "approved" : "denied"}
-                    </Badge>
-                  ) : (
-                    <span className="pt-muted">—</span>
-                  )}
-                </td>
-              </tr>
+            {shown.map(({ r, m }, i) => (
+              <SheetRow key={r.memberId} r={r} m={m} tone={i % 4} past={past} canMark={markable(r.memberId)} onMark={mark} />
             ))}
           </tbody>
         </table>
@@ -336,6 +285,64 @@ function Sheet({ e, q, setQ, onExcuses }: { e: OrgEvent; q: string; setQ: (v: st
     </section>
   );
 }
+
+/** One member at one event. Drawn again only when their own row changes. */
+const SheetRow = memo(function SheetRow({ r, m, tone, past, canMark, onMark }: { r: Rsvp; m: Member; tone: number; past: boolean; canMark: boolean; onMark: (memberId: string, status: AttendanceStatus) => void }) {
+  return (
+    <tr>
+      <td>
+        <span className="pt-person">
+          <Avatar name={fullName(m)} size={28} tone={tone} />
+          <MemberLink id={m.id}>
+            <b>{fullName(m)}</b>
+          </MemberLink>
+        </span>
+      </td>
+      <td>
+        {past && !canMark ? (
+          r.attendance ? (
+            <Badge tone={r.attendance === "present" ? "good" : r.attendance === "late" ? "warn" : r.attendance === "absent" ? "bad" : "neutral"}>{MARKS.find((x) => x.id === r.attendance)?.label}</Badge>
+          ) : (
+            <span className="pt-muted">Not marked</span>
+          )
+        ) : past ? (
+          <span className="pt-seg" role="radiogroup" aria-label={`Attendance for ${fullName(m)}`}>
+            {MARKS.map((mk) => (
+              <button key={mk.id} type="button" role="radio" aria-checked={r.attendance === mk.id} data-k={mk.id} onClick={() => r.attendance !== mk.id && onMark(r.memberId, mk.id)}>
+                {mk.label}
+              </button>
+            ))}
+          </span>
+        ) : r.status === "going" ? (
+          <Badge tone="good">Going</Badge>
+        ) : r.status === "not_going" ? (
+          <Badge tone="neutral">Not going</Badge>
+        ) : (
+          <span className="pt-muted">No reply</span>
+        )}
+      </td>
+      <td className="pt-hide-s">
+        {past ? (
+          r.checkedInAt ? (
+            <span className="pt-muted">{time(r.checkedInAt)}</span>
+          ) : r.excuse ? (
+            <span className="pt-muted" title={r.excuse.note}>
+              {r.excuse.category} excuse
+            </span>
+          ) : (
+            <span className="pt-muted">Didn’t check in</span>
+          )
+        ) : r.excuse ? (
+          <Badge tone={r.excuse.status === "pending" ? "warn" : r.excuse.status === "approved" ? "good" : "bad"}>
+            {r.excuse.category} · {r.excuse.status === "pending" ? "waiting" : r.excuse.status === "approved" ? "approved" : "denied"}
+          </Badge>
+        ) : (
+          <span className="pt-muted">—</span>
+        )}
+      </td>
+    </tr>
+  );
+});
 
 /** The line that helps decide: their attendance and how many other excuses they've sent this term. */
 function excuseContext(c: Chapter, memberId: string, eventId: string) {
@@ -364,7 +371,7 @@ function Excuses({ only, onShowAll }: { only: string | null; onShowAll: () => vo
     .filter((x) => x.items.length)
     .sort((a, b) => a.e.startsAt - b.e.startsAt);
   const name = (id: string) => {
-    const m = c.members.find((x) => x.id === id);
+    const m = memberOf(c, id);
     return m ? fullName(m) : "A member";
   };
   const count = (s: typeof show) => c.events.filter((e) => !only || e.id === only).reduce((n, e) => n + e.rsvps.filter((r) => r.excuse?.status === s).length, 0);

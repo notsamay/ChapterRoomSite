@@ -10,7 +10,8 @@ import { useEffect } from "react";
  * back when you let go.
  *
  * This writes three CSS variables on their stage and the stylesheet does the rest: --sy (the
- * scroll, px) and --px, --py (where the pointer is over the phones, -1 to 1). It only listens
+ * scroll, px) and --px, --py (where the pointer is over the phones, -1 to 1), plus data-tilt while
+ * the phones are turned away from rest. It only listens
  * while the cover is on or near the screen, only animates while the phones are still moving, and
  * writes to the stage (two phones) instead of the whole cover. Off for reduced motion.
  */
@@ -44,11 +45,17 @@ export default function HeroParallax() {
       }
       stage.style.setProperty("--px", now.x.toFixed(4));
       stage.style.setProperty("--py", now.y.toFixed(4));
+      // Back at rest: the phones drop their 3D turn altogether (see data-tilt in site.css).
+      if (settled && now.x === 0 && now.y === 0) stage.removeAttribute("data-tilt");
       tiltRaf = settled ? 0 : requestAnimationFrame(step);
     };
     const aim = (x: number, y: number) => {
       target.x = Math.max(-1, Math.min(1, x));
       target.y = Math.max(-1, Math.min(1, y));
+      // data-tilt is on only while the phones are turned (or turning back). At rest they have no
+      // transform, so the browser draws the renders straight onto the page instead of from a 3D
+      // layer, which left them a little soft (and softer in Safari).
+      if (target.x !== 0 || target.y !== 0) stage.setAttribute("data-tilt", "");
       if (!tiltRaf) tiltRaf = requestAnimationFrame(step);
     };
     const rest = () => aim(0, 0);

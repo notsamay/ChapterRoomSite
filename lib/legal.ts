@@ -29,7 +29,7 @@ export const LEGAL_DOCS = {
       ["Address", "201 W Lakelawn Pl, Madison, WI 53703"],
     ] as Particular[],
     notice:
-      "We do not sell personal information, we do not run advertising or ad tracking, and we never sell or share location. Your chapter sees what its roles allow (Section 5). Section 3 sets out exactly what is logged in Medium and Max spaces, and what is kept when you check in.",
+      "We do not sell personal information, we do not run advertising or ad tracking, and we never sell your location. Your chapter sees what its roles allow (Section 5). Section 3 sets out exactly what is logged in Medium and Max spaces, and what is kept when you check in.",
   },
   "terms-of-service": {
     title: "Terms of Service",

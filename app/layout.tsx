@@ -6,6 +6,11 @@ import "./legal.css";
 
 // The brand faces, self-hosted: Cabinet Grotesk for headlines and the wordmark,
 // Commissioner for everything else.
+// Not preloaded as families (Dec 7): next/font preloads every face of a family, so all eight
+// (216 KB) went out at high priority on every page, ahead of the stylesheet and the opening
+// screen, and held back the first paint on a phone on 4G. Each page now preloads only the faces
+// its first screen sets text in (components/site/FontPreload.tsx); the rest load as soon as the
+// page uses them (the home page never uses Cabinet 500 or 700, so those no longer load there).
 const cabinet = localFont({
   src: [
     { path: "./fonts/CabinetGrotesk-Medium.woff2", weight: "500" },
@@ -15,6 +20,7 @@ const cabinet = localFont({
   ],
   display: "swap",
   variable: "--font-cabinet",
+  preload: false,
 });
 
 const commissioner = localFont({
@@ -26,6 +32,7 @@ const commissioner = localFont({
   ],
   display: "swap",
   variable: "--font-commissioner",
+  preload: false,
 });
 
 const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? "https://joinchapterroom.com";

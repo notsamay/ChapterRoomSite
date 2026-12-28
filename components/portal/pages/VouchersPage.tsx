@@ -1,10 +1,10 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
-import { can, canArchive, excusedFrom, feeFor, fullName, money, owesFee, sections, type Chapter, type Fee, type Payment } from "../data";
+import { useDeferredValue, useEffect, useMemo, useState } from "react";
+import { byName, can, canArchive, excusedFrom, feeFor, fullName, memberOf, money, owesFee, paidTowards, roleOf, sections, type Chapter, type Fee, type Payment } from "../data";
 import { usePortal } from "../store";
-import { ago, Avatar, Badge, Button, Empty, Gate, Icon, MemberLink, Modal, PageHead, SearchBox, downloadCsv, plural, relDay, when } from "../ui";
+import { ago, Avatar, Badge, Button, Empty, Gate, Icon, MemberLink, Modal, PageHead, SearchBox, downloadCsv, plural, relDay, useStaged, when } from "../ui";
 
 // Vouchers, as the app calls everything members pay for: membership fees (each with its own rate
 // and who pays it, so new members can pay a different amount), tickets and merch. The page lists
@@ -36,13 +36,13 @@ function audienceLabel(c: Chapter, ids: string[]) {
   const missing = all.filter((r) => !ids.includes(r.id));
   if (!missing.length) return "Everyone";
   if (missing.length <= 2 && ids.length > 2) return `Everyone but ${missing.map((r) => r.name).join(" and ")}`;
-  return ids.map((id) => c.roles.find((r) => r.id === id)?.name).join(", ");
+  return ids.map((id) => roleOf(c, id)?.name).join(", ");
 }
 
 function totals(c: Chapter, f: Fee) {
   const people = owesFee(c, f);
   const collected = f.payments.reduce((s, p) => s + p.cents, 0);
-  if (!people.length) return { people: 0, paid: new Set(f.payments.map((p) => p.memberId)).size, overdue: 0, collected, owed: 0 };
+  if (!people.length) return { people: 0, paid: paidTowards(f).size, overdue: 0, collected, owed: 0 };
   let paid = 0;
   let overdue = 0;
   let owed = 0;
@@ -124,7 +124,7 @@ function VouchersInner() {
         .flatMap((f) => f.payments.map((pay) => ({ f, pay })))
         .sort((a, b) => b.pay.at - a.pay.at)
         .map(({ f, pay }) => {
-          const m = c.members.find((x) => x.id === pay.memberId);
+          const m = memberOf(c, pay.memberId);
           return [new Date(pay.at).toISOString().slice(0, 10), m ? fullName(m) : "Former member", f.title, (pay.cents / 100).toFixed(2), pay.method];
         }),
     ]);
@@ -315,13 +315,14 @@ function Detail({ fee, show, setShow, onBack }: { fee: Fee; show: Show; setShow:
   const last = lastReminder(fee);
   // voucher_remind: Manage excuses and payments, and only a required voucher has a list to remind.
   const canRemind = can(c, "manage_events") && fee.membership;
-  const planOf = (id: string) => fee.plans?.find((x) => x.memberId === id)?.status;
+  const plans = useMemo(() => new Map([...(fee.plans ?? [])].reverse().map((x) => [x.memberId, x.status])), [fee.plans]);
+  const planOf = (id: string) => plans.get(id);
   const PLAN = { pending: "Payment plan waiting", approved: "On a payment plan", denied: "Payment plan denied" } as const;
 
   const exportCsv = () =>
     downloadCsv(`${fee.title}.csv`, [
       ["Member", "Paid", "Left", "Status"],
-      ...(people.length ? people : c.members.filter((m) => fee.payments.some((x) => x.memberId === m.id))).map((m) => {
+      ...(people.length ? people : c.members.filter((m) => paidTowards(fee).has(m.id))).map((m) => {
         const s = feeFor(fee, m.id);
         return [fullName(m), (s.paid / 100).toFixed(2), (s.left / 100).toFixed(2), people.length ? s.status : "bought"];
       }),
@@ -330,12 +331,13 @@ function Detail({ fee, show, setShow, onBack }: { fee: Fee; show: Show; setShow:
 
   const owing = (st: ReturnType<typeof feeFor>["status"]) => st !== "paid" && st !== "processing";
   const inShow = (st: ReturnType<typeof feeFor>["status"], sh: Show) => sh === "all" || (sh === "paid" ? st === "paid" : sh === "overdue" ? st === "overdue" : owing(st));
-  const needle = q.trim().toLowerCase();
+  const needle = useDeferredValue(q).trim().toLowerCase();
   const rows = people
     .map((m) => ({ m, s: feeFor(fee, m.id) }))
     .filter(({ s }) => inShow(s.status, show))
     .filter(({ m }) => !needle || fullName(m).toLowerCase().includes(needle))
-    .sort((a, b) => b.s.left - a.s.left || fullName(a.m).localeCompare(fullName(b.m)));
+    .sort((a, b) => b.s.left - a.s.left || byName(a.m, b.m));
+  const shown = useStaged(rows, 14);
   const counts = { all: people.length, unpaid: 0, overdue: 0, paid: 0 };
   for (const m of people) {
     const st = feeFor(fee, m.id).status;
@@ -345,13 +347,14 @@ function Detail({ fee, show, setShow, onBack }: { fee: Fee; show: Show; setShow:
   }
   // Remind follows the filter: "Overdue" reminds the overdue, anything else everyone not paid.
   const target = people.filter((m) => { const st = feeFor(fee, m.id).status; return show === "overdue" ? st === "overdue" : owing(st); }).map((m) => m.id);
+  const nudgedAt = useMemo(() => new Map([...(fee.assignees ?? [])].reverse().map((a) => [a.memberId, a.remindedAt])), [fee.assignees]);
   const remindedSoon = (id: string) => {
-    const at = fee.assignees?.find((a) => a.memberId === id)?.remindedAt ?? fee.reminders?.find((r) => r.memberIds.includes(id))?.at;
+    const at = nudgedAt.get(id) ?? fee.reminders?.find((r) => r.memberIds.includes(id))?.at;
     return at ?? null;
   };
   const stillOwing = target.filter((id) => remindedSoon(id)).length;
   const buyers = c.members
-    .map((m) => ({ m, paid: fee.payments.filter((x) => x.memberId === m.id).reduce((s, x) => s + x.cents, 0) }))
+    .map((m) => ({ m, paid: paidTowards(fee).get(m.id) ?? 0 }))
     .filter((x) => x.paid > 0);
 
   return (
@@ -438,7 +441,7 @@ function Detail({ fee, show, setShow, onBack }: { fee: Fee; show: Show; setShow:
                 </tr>
               </thead>
               <tbody>
-                {rows.map(({ m, s }) => {
+                {shown.map(({ m, s }) => {
                   const nudged = owing(s.status) ? remindedSoon(m.id) : null;
                   const plan = planOf(m.id);
                   return (
@@ -578,7 +581,7 @@ function Detail({ fee, show, setShow, onBack }: { fee: Fee; show: Show; setShow:
         <p className="pt-names">
           {target
             .map((id) => {
-              const m = c.members.find((x) => x.id === id);
+              const m = memberOf(c, id);
               return m ? fullName(m) : "";
             })
             .sort((a, b) => a.localeCompare(b))

@@ -1,10 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
-import { ADMIN, can, feedReach, fullName, memberPowers, rolePowers, sections, type AuditEntry, type SecurityType } from "../data";
+import { memo, useEffect, useMemo, useState } from "react";
+import { ADMIN, can, feedReach, fullName, memberOf, memberPowers, roleOf, rolePowers, sections, type AuditEntry, type SecurityEvent, type SecurityType } from "../data";
 import { usePortal } from "../store";
-import { ago, Avatar, Badge, Button, Drawer, Empty, Gate, Icon, MemberLink, PageHead, plural, when, time, type IconName } from "../ui";
+import { ago, Avatar, Badge, Button, Drawer, Empty, Gate, Icon, MemberLink, PageHead, plural, useStaged, useSteady, when, time, type IconName } from "../ui";
 
 // Security: the log of everything the app records on secure chats, feeds and albums (screenshots,
 // screen recordings and media downloads, on Medium and Max security), and who holds Admin. Click an
@@ -28,16 +28,20 @@ export default function SecurityPage() {
   const c = p.chapter;
   const [only, setOnly] = useState(true);
   const [open, setOpen] = useState<string | null>(null);
-  const rows = c.security.filter((s) => !only || !s.reviewed).sort((a, b) => b.at - a.at);
+  const rows = useMemo(() => c.security.filter((s) => !only || !s.reviewed).sort((a, b) => b.at - a.at), [c.security, only]);
+  const shown = useStaged(rows, 16);
   const unreviewed = c.security.filter((s) => !s.reviewed).map((s) => s.id);
   const name = (id: string) => {
-    const m = c.members.find((x) => x.id === id);
+    const m = memberOf(c, id);
     return m ? fullName(m) : "Former member";
   };
-  const roleOf = (id: string) => {
-    const m = c.members.find((x) => x.id === id);
-    return m ? (m.suspended ? "Suspended" : c.roles.find((r) => r.id === m.roleId)?.name) : undefined;
+  const roleName = (id: string) => {
+    const m = memberOf(c, id);
+    return m ? (m.suspended ? "Suspended" : roleOf(c, m.roleId)?.name) : undefined;
   };
+  // How many can see each feed, counted once rather than for every entry from it.
+  const feeds = useMemo(() => new Map(c.feeds.map((f) => [f.name, { id: f.id, viewers: feedReach(c, f, "view").length }])), [c]);
+  const review = useSteady((id: string) => p.markReviewed([id]));
   const admins = c.members.filter((m) => memberPowers(c, m.id).has(ADMIN));
   const adminRoles = [...c.roles].filter((r) => rolePowers(c, r.id).has(ADMIN)).sort((a, b) => a.rank - b.rank);
   const showAudit = c.server.hardening && can(c, ADMIN) && !!c.audit;
@@ -66,57 +70,9 @@ export default function SecurityPage() {
             </header>
             {rows.length ? (
               <ul className="pt-log">
-                {rows.map((s) => {
-                  const feed = c.feeds.find((f) => f.name === s.where);
-                  return (
-                    <li
-                      key={s.id}
-                      data-reviewed={s.reviewed}
-                      className="pt-log-row"
-                      tabIndex={0}
-                      onClick={() => setOpen(s.id)}
-                      onKeyDown={(e) => e.key === "Enter" && setOpen(s.id)}
-                      aria-label={`${name(s.memberId)} ${WHAT[s.type].label.toLowerCase()}, ${s.where}. Open`}
-                    >
-                      {/* The sample's pictures are public files; a live capture only loads when its entry opens. */}
-                      {s.capture ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img className="pt-log-thumb" src={s.capture} alt="" loading="lazy" />
-                      ) : (
-                        <span className="pt-log-icon" data-level={s.level}>
-                          <Icon name={WHAT[s.type].icon} />
-                        </span>
-                      )}
-                      <span className="pt-log-text">
-                        <b>
-                          <MemberLink id={s.memberId}>{name(s.memberId)}</MemberLink>
-                          {roleOf(s.memberId) && <span className="pt-log-what"> ({roleOf(s.memberId)})</span>}{" "}
-                          <span className="pt-log-what">{WHAT[s.type].label.toLowerCase()}</span>
-                        </b>
-                        <small>
-                          {feed ? (
-                            <Link href={`/portal/roles?tab=feeds&f=${feed.id}`} className="pt-name-link" title="Who can see this feed" onClick={(e) => e.stopPropagation()}>
-                              {s.where} ({plural(feedReach(c, feed, "view").length, "viewer")})
-                            </Link>
-                          ) : (
-                            s.where
-                          )}{" "}
-                          · {s.device} · {when(s.at, { month: "short", day: "numeric" })} at {time(s.at)} ({ago(s.at)})
-                        </small>
-                      </span>
-                      <Badge tone={s.level === "high" ? "bad" : "warn"}>{s.level === "high" ? "Max" : "Medium"}</Badge>
-                      {s.reviewed ? (
-                        <span className="pt-muted pt-log-done">Reviewed</span>
-                      ) : (
-                        <span onClick={(e) => e.stopPropagation()}>
-                          <Button kind="plain" onClick={() => p.markReviewed([s.id])}>
-                            Mark reviewed
-                          </Button>
-                        </span>
-                      )}
-                      <Icon name="right" size={18} />
-                    </li>
-                  );
+                {shown.map((s) => {
+                  const feed = feeds.get(s.where);
+                  return <LogRow key={s.id} s={s} name={name(s.memberId)} role={roleName(s.memberId)} feedId={feed?.id} viewers={feed?.viewers} onOpen={setOpen} onReview={review} />;
                 })}
               </ul>
             ) : (
@@ -148,7 +104,7 @@ export default function SecurityPage() {
                     <Avatar name={fullName(m)} size={28} tone={i} />
                     <span>
                       <MemberLink id={m.id}>{fullName(m)}</MemberLink>
-                      <small>{c.roles.find((r) => r.id === m.roleId)?.name}</small>
+                      <small>{roleOf(c, m.roleId)?.name}</small>
                     </span>
                   </span>
                 </li>
@@ -164,6 +120,57 @@ export default function SecurityPage() {
     </Gate>
   );
 }
+
+/** One entry in the log. Drawn again only when it changes. */
+const LogRow = memo(function LogRow({ s, name, role, feedId, viewers, onOpen, onReview }: { s: SecurityEvent; name: string; role?: string; feedId?: string; viewers?: number; onOpen: (id: string) => void; onReview: (id: string) => void }) {
+  return (
+    <li
+      data-reviewed={s.reviewed}
+      className="pt-log-row"
+      tabIndex={0}
+      onClick={() => onOpen(s.id)}
+      onKeyDown={(e) => e.key === "Enter" && onOpen(s.id)}
+      aria-label={`${name} ${WHAT[s.type].label.toLowerCase()}, ${s.where}. Open`}
+    >
+      {/* The sample's pictures are public files; a live capture only loads when its entry opens. */}
+      {s.capture ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img className="pt-log-thumb" src={s.capture} alt="" loading="lazy" />
+      ) : (
+        <span className="pt-log-icon" data-level={s.level}>
+          <Icon name={WHAT[s.type].icon} />
+        </span>
+      )}
+      <span className="pt-log-text">
+        <b>
+          <MemberLink id={s.memberId}>{name}</MemberLink>
+          {role && <span className="pt-log-what"> ({role})</span>} <span className="pt-log-what">{WHAT[s.type].label.toLowerCase()}</span>
+        </b>
+        <small>
+          {feedId ? (
+            <Link href={`/portal/roles?tab=feeds&f=${feedId}`} className="pt-name-link" title="Who can see this feed" onClick={(e) => e.stopPropagation()}>
+              {s.where} ({plural(viewers ?? 0, "viewer")})
+            </Link>
+          ) : (
+            s.where
+          )}{" "}
+          · {s.device} · {when(s.at, { month: "short", day: "numeric" })} at {time(s.at)} ({ago(s.at)})
+        </small>
+      </span>
+      <Badge tone={s.level === "high" ? "bad" : "warn"}>{s.level === "high" ? "Max" : "Medium"}</Badge>
+      {s.reviewed ? (
+        <span className="pt-muted pt-log-done">Reviewed</span>
+      ) : (
+        <span onClick={(e) => e.stopPropagation()}>
+          <Button kind="plain" onClick={() => onReview(s.id)}>
+            Mark reviewed
+          </Button>
+        </span>
+      )}
+      <Icon name="right" size={18} />
+    </li>
+  );
+});
 
 // ── The activity log (admin_audit): "<actor> <verb> <target>", newest first ─────────────────────
 

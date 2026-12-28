@@ -1,5 +1,9 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import DocShell from "@/components/DocShell";
+
+// Notched phones: the page runs under the notch and the home indicator, and site.css keeps the
+// words clear of them (the "mobile" block). Merged with the root layout's viewport.
+export const viewport: Viewport = { viewportFit: "cover" };
 
 export const metadata: Metadata = {
   title: "Support",
@@ -34,7 +38,7 @@ const FAQ: { group: string; items: [string, string][] }[] = [
       ],
       [
         "Is my location tracked?",
-        "Only when you tap Check in for an event, or vote in a poll set to Max. The app reads your location once to confirm you’re there, never in the background. For a check-in, the location is kept with your attendance, and officers who manage excuses and payments can see it, along with the time, how accurate the reading was and the device. For a Max poll it isn’t kept. Spoofed locations are rejected.",
+        "Never in the background. The app reads your location when you tap Check in for an event or vote in a poll set to Max, to confirm you’re there. If you’ve already allowed it, the app also uses it to show how far away you are, and officers can use it when they pick an event’s address. For a check-in, the location is kept with your attendance, and officers who manage excuses and payments can see it, along with the time, how accurate the reading was and the device. For a Max poll it isn’t kept. Spoofed locations are rejected.",
       ],
     ],
   },

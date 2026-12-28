@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { feeFor, fullName, owesFee, sections } from "./data";
-import { usePortal } from "./store";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { countsOf, feeSummaries, fullName, memberOf, roleOf, sections, type Chapter } from "./data";
+import { usePortal, useToasts } from "./store";
 import { applyTheme, readTheme, saveTheme, type ThemePref } from "./theme";
 import { Avatar, Icon, type IconName } from "./ui";
 
@@ -13,7 +13,7 @@ import { Avatar, Icon, type IconName } from "./ui";
 // it. On a phone the sidebar folds into a bar. One org: a member has one chapter in the app today.
 
 export default function Shell({ children }: { children: ReactNode }) {
-  const { chapter, toasts, dismiss, live, signOut } = usePortal();
+  const { chapter, live, signOut } = usePortal();
   const path = usePathname();
   const [menu, setMenu] = useState(false);
   useEffect(() => setMenu(false), [path]);
@@ -38,14 +38,9 @@ export default function Shell({ children }: { children: ReactNode }) {
   // power and is 0 otherwise); worked out from the sample's rows otherwise.
   const w = chapter.waiting;
   const see = sections(chapter);
-  const excuses = w ? (w.excuses ?? 0) : chapter.events.reduce((n, e) => n + e.rsvps.filter((r) => r.excuse?.status === "pending").length, 0);
-  const overdue = new Set(chapter.fees.filter((f) => f.membership).flatMap((f) => owesFee(chapter, f).filter((m) => feeFor(f, m.id).status === "overdue").map((m) => m.id))).size;
-  const plans = w ? (w.plan_requests ?? 0) : 0;
-  const unreviewed = w ? (w.screenshots ?? 0) + (w.recordings ?? 0) + (w.exports ?? 0) : chapter.security.filter((s) => !s.reviewed).length;
-  const openPolls = chapter.polls.filter((p) => !p.closed).length;
-  const groupAsks = w ? (w.group_requests ?? 0) : (chapter.groupRequests ?? []).length;
-  const me = chapter.members.find((m) => m.id === chapter.meId)!;
-  const myRole = chapter.roles.find((r) => r.id === me.roleId)!;
+  const { excuses, overdue, plans, unreviewed, openPolls, groupAsks } = useMemo(() => waitingFor(chapter), [chapter]);
+  const me = memberOf(chapter, chapter.meId)!;
+  const myRole = roleOf(chapter, me.roleId)!;
 
   // Each count says what it counts, on hover and to screen readers. Only the pages the member's
   // powers cover are listed.
@@ -135,26 +130,48 @@ export default function Shell({ children }: { children: ReactNode }) {
 
       <main className="pt-main">{children}</main>
 
-      <div className="pt-toasts" aria-live="polite">
-        {toasts.map((t) => (
-          <div key={t.id} className="pt-toast" data-tone={t.tone}>
-            <Icon name={t.tone === "bad" ? "x" : "check"} size={18} />
-            {t.text}
-            {t.action && (
-              <button
-                type="button"
-                className="pt-toast-action"
-                onClick={() => {
-                  t.action!.run();
-                  dismiss(t.id);
-                }}
-              >
-                {t.action.label}
-              </button>
-            )}
-          </div>
-        ))}
-      </div>
+      <Toasts />
+    </div>
+  );
+}
+
+/** What the sidebar counts. */
+function waitingFor(c: Chapter) {
+  const w = c.waiting;
+  return {
+    excuses: w ? (w.excuses ?? 0) : c.events.reduce((n, e) => n + countsOf(e).waiting, 0),
+    // Only the sample shows this one; live, the server counts what's waiting.
+    overdue: w ? 0 : Array.from(feeSummaries(c).values()).filter((f) => f.overdue > 0).length,
+    plans: w ? (w.plan_requests ?? 0) : 0,
+    unreviewed: w ? (w.screenshots ?? 0) + (w.recordings ?? 0) + (w.exports ?? 0) : c.security.filter((s) => !s.reviewed).length,
+    openPolls: c.polls.filter((p) => !p.closed).length,
+    groupAsks: w ? (w.group_requests ?? 0) : (c.groupRequests ?? []).length,
+  };
+}
+
+/** On its own, so a toast coming or going draws only the toasts. */
+function Toasts() {
+  const { toasts, dismiss } = useToasts();
+  return (
+    <div className="pt-toasts" aria-live="polite">
+      {toasts.map((t) => (
+        <div key={t.id} className="pt-toast" data-tone={t.tone}>
+          <Icon name={t.tone === "bad" ? "x" : "check"} size={18} />
+          {t.text}
+          {t.action && (
+            <button
+              type="button"
+              className="pt-toast-action"
+              onClick={() => {
+                t.action!.run();
+                dismiss(t.id);
+              }}
+            >
+              {t.action.label}
+            </button>
+          )}
+        </div>
+      ))}
     </div>
   );
 }

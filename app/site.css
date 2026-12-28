@@ -207,7 +207,8 @@
 .cr-launch .cr-sub { max-width: 620px; font-size: clamp(17px, 1.6vw, 20px); }
 /* Centered with `translate`, not `transform`, so the scroll-in effect (which animates transform) can't knock it off center. */
 .cr-mapwrap { position: relative; width: min(1360px, calc(100vw - 32px)); left: 50%; translate: -50% 0; }
-.cr-map { display: block; width: 100%; height: auto; overflow: visible; }
+.cr-map { display: block; width: 100%; height: auto; overflow: visible;
+  background: url("/kit/map-dots-1920.webp") 0 0 / 100% 100% no-repeat; background-image: image-set(url("/kit/map-dots-960.webp") 1x, url("/kit/map-dots-1920.webp") 2x); }
 .cr-map .cp { cursor: pointer; outline: none; -webkit-tap-highlight-color: transparent; }
 .cr-map .hit { fill: transparent; }
 .cr-map .sd, .cr-map .cd, .cr-map .ring { transform-box: fill-box; transform-origin: center; }
@@ -215,10 +216,12 @@
 .cr-map .cp:hover .sd, .cr-map .cp:focus-visible .sd { transform: scale(2.1); fill-opacity: 1; }
 .cr-map .cd { transition: fill 0.2s ease; animation: cr-bob 2.2s ease-in-out infinite; }
 .cr-map .cp:hover .cd, .cr-map .cp:focus-visible .cd { fill: #a9c7ab; }
-.cr-map .ring { fill: none; stroke: #f6f2e9; stroke-width: 1.5; opacity: 0; transform: scale(0.6); transition: opacity 0.25s ease, transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1); }
-.cr-map .cp:hover .ring, .cr-map .cp:focus-visible .ring { opacity: 0.55; transform: scale(1); }
-.cr-map .tip { opacity: 0; transform: translateY(6px); transition: opacity 0.2s ease, transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1); pointer-events: none; }
-.cr-map .cp:hover .tip, .cr-map .cp:focus-visible .tip { opacity: 1; transform: none; }
+/* The rings and labels are out of the drawing altogether until a school is pointed at: at opacity 0
+   the browser still worked out all of them, each label with its own shadow. */
+.cr-map .ring { fill: none; stroke: #f6f2e9; stroke-width: 1.5; opacity: 0; visibility: hidden; transform: scale(0.6); transition: opacity 0.25s ease, transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s 0.35s; }
+.cr-map .cp:hover .ring, .cr-map .cp:focus-visible .ring { opacity: 0.55; visibility: visible; transform: scale(1); transition-delay: 0s; }
+.cr-map .tip { opacity: 0; visibility: hidden; transform: translateY(6px); transition: opacity 0.2s ease, transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s 0.25s; pointer-events: none; }
+.cr-map .cp:hover .tip, .cr-map .cp:focus-visible .tip { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
 .cr-map .tip rect { filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.35)); }
 .cr-map .tip text { font-family: var(--font-commissioner), Commissioner, sans-serif; font-weight: 600; font-size: 12.5px; }
 .cr-map .tip .tip-sub { font-weight: 500; font-size: 10.5px; fill-opacity: 0.7; }
@@ -315,8 +318,12 @@
 
 /* ── Effects ───────────────────────────────────────────────────────────────── */
 /* Scroll-in: only once JS is running (the observer adds .cr-js), so nothing hides without it. */
-.cr-js [data-reveal] { opacity: 0; transform: translateY(28px); transition: opacity 0.8s cubic-bezier(0.16, 1, 0.3, 1), transform 0.9s cubic-bezier(0.16, 1, 0.3, 1); transition-delay: calc(var(--i, 0) * 90ms); }
+/* Each one has its own layer from the start (will-change) until it's in and the page has come to rest
+   (.is-done, Reveal.tsx). Without that the browser redrew the whole section behind it twice, once
+   when the fade began and once when it ended, right in the middle of a scroll. */
+.cr-js [data-reveal] { opacity: 0; transform: translateY(18px); transition: opacity 0.5s cubic-bezier(0.16, 1, 0.3, 1), transform 0.6s cubic-bezier(0.16, 1, 0.3, 1); transition-delay: calc(var(--i, 0) * 60ms); will-change: opacity, transform; }
 .cr-js [data-reveal].is-in { opacity: 1; transform: none; }
+.cr-js [data-reveal].is-done { will-change: auto; }
 
 .cr-site .cr-btn { transition: transform 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease; }
 .cr-site .cr-btn:hover { background: #ffffff; transform: translateY(-2px); box-shadow: 0 10px 24px -10px rgba(0, 0, 0, 0.45); }
@@ -578,48 +585,24 @@
 }
 
 /* ── Splash ────────────────────────────────────────────────────────────────────
-   0 to 1.1 s: the logo writes itself on in the middle (the SVG animates itself).
-   1.3 to 1.95 s: it flies up into the nav logo's spot while the emerald ground fades,
-   then the nav logo takes over in the same place. Timed in CSS from the first paint.
-   The landing spot follows the nav: 16 px page gutter, a 1120 px bar centred, its 1 px border
-   and 22 px left padding (14 px on phones); 32 px from the top; the lockup is 24 px tall. */
-.cr-splash { position: fixed; inset: 0; z-index: 60; pointer-events: auto;
-  --w0: clamp(264px, 40vw, 520px);
-  --lx: calc(16px + max(0px, (100% - 1152px) / 2) + 23px); --ly: 32px; --lw: 155.68px;
-  animation: cr-splash-done 0s linear 1.95s both; }
-/* The same ground as the cover and the page's green sections: the grain, the soft light from the
-   top and the fall to near-black, so the splash clears onto a page that looks the same. */
-.cr-splash-ground { position: absolute; inset: 0; background-color: var(--k-deep, #123a2e);
-  background-image:
-    url(/kit/grain-soft.png),
-    radial-gradient(60% 34% at 50% 0%, rgba(47, 90, 71, 0.5), rgba(47, 90, 71, 0) 100%),
-    linear-gradient(180deg, #1f3d31 0%, #0c1913 70%, #030605 100%);
-  background-size: 128px 128px, 100% 100%, 100% 100%;
-  background-blend-mode: soft-light, normal, normal; animation: cr-splash-ground 0.6s ease 1.33s both; }
-.cr-splash-logo { position: absolute; display: block; height: auto; max-width: none;
-  animation: cr-splash-fly 0.65s cubic-bezier(0.7, 0, 0.2, 1) 1.3s both; }
-@keyframes cr-splash-fly {
-  from { left: calc(50% - var(--w0) / 2); top: calc(50% - var(--w0) * 0.0767); width: var(--w0); }
-  to { left: var(--lx); top: var(--ly); width: var(--lw); }
-}
-@keyframes cr-splash-ground { to { opacity: 0; } }
-@keyframes cr-splash-done { to { visibility: hidden; } }
-@keyframes cr-splash-wait { from { opacity: 0; } to { opacity: 1; } }
+   Plain, like the app's launch screen (Dec 10, 2026): the lockup standing still in the middle of
+   flat Emerald, the app's launch colour. Nothing moves on it. It holds for 0.8 s, then the whole
+   screen fades out in 0.25 s onto the page, and the cover comes in as it goes. Timed in CSS from
+   the first paint. */
+.cr-splash { position: fixed; inset: 0; z-index: 60; pointer-events: auto; display: grid; place-items: center;
+  background: #123a2e; animation: cr-splash-out 0.25s ease 0.8s both; }
+.cr-splash-logo { display: block; width: clamp(240px, 74vw, 340px); height: auto; aspect-ratio: 6496 / 997; }
+@keyframes cr-splash-out { to { opacity: 0; visibility: hidden; } }
 /* Arriving from another page of the site: no splash (Splash.tsx sets data-splash="skip"). */
 html[data-splash="skip"] .cr-splash { display: none !important; }
-/* The nav's own logo waits until the flying one lands on it. */
-html:not([data-splash="skip"]) .cr-splash ~ .cr-nav .cr-lockup { animation: cr-splash-wait 0s linear 1.95s both; }
-/* The hero comes in as the ground fades, once the logo has flown past the headline. */
-html:not([data-splash="skip"]) .cr-site .cr-splash ~ main .cr-hero-title { animation-delay: 1.57s; animation-fill-mode: both; }
+/* The hero comes in as the splash fades. */
+html:not([data-splash="skip"]) .cr-site .cr-splash ~ main .cr-hero-title { animation-delay: 1.04s; animation-fill-mode: both; }
 html:not([data-splash="skip"]) .cr-splash ~ main .cr-hero-lead,
 html:not([data-splash="skip"]) .cr-splash ~ main .cr-hero-actions,
-html:not([data-splash="skip"]) .cr-splash ~ main .cr-hero-note { animation: cr-rise 0.7s cubic-bezier(0.16, 1, 0.3, 1) 1.65s both; }
-html:not([data-splash="skip"]) .cr-splash ~ main .cr-hero-actions { animation-delay: 1.72s; }
-html:not([data-splash="skip"]) .cr-splash ~ main .cr-hero-note { animation-delay: 1.78s; }
-html:not([data-splash="skip"]) .cr-splash ~ main .cr-hero-col { animation-delay: calc(var(--c) * 160ms + 1.45s); }
-@media (max-width: 760px) {
-  .cr-splash { --lx: 31px; }
-}
+html:not([data-splash="skip"]) .cr-splash ~ main .cr-hero-note { animation: cr-rise 0.7s cubic-bezier(0.16, 1, 0.3, 1) 1.12s both; }
+html:not([data-splash="skip"]) .cr-splash ~ main .cr-hero-actions { animation-delay: 1.19s; }
+html:not([data-splash="skip"]) .cr-splash ~ main .cr-hero-note { animation-delay: 1.25s; }
+html:not([data-splash="skip"]) .cr-splash ~ main .cr-hero-col { animation-delay: calc(var(--c) * 160ms + 0.92s); }
 @media (prefers-reduced-motion: reduce) {
   .cr-splash { display: none !important; }
 }
@@ -705,7 +688,7 @@ html:not([data-splash="skip"]) .cr-splash ~ main .cr-hero-col { animation-delay:
 .cr-site .cr-mapwrap { width: 100%; left: auto; translate: none; box-sizing: border-box; padding: clamp(20px, 3vw, 44px); border-radius: 28px; background: #f6f2e9; box-shadow: var(--lift-dark); }
 .cr-site .cr-map .ring { stroke: #123a2e; }
 .cr-site .cr-map .cp:hover .cd, .cr-site .cr-map .cp:focus-visible .cd { fill: #123a2e; }
-.cr-site .cr-map .tip.on { opacity: 1; transform: none; }
+.cr-site .cr-map .tip.on { opacity: 1; visibility: visible; transform: none; }
 .cr-site .cr-map .tip rect { filter: drop-shadow(0 6px 14px rgba(6, 24, 17, 0.22)); }
 .cr-site .cr-launch .cr-cta { margin-top: 16px; box-shadow: var(--lift-dark); }
 
@@ -1088,10 +1071,10 @@ html:not([data-splash="skip"]) .cr-splash ~ main .cr-hero-col { animation-delay:
 .cr-cover-phone[data-side="c"] { animation-delay: 0.15s; }
 .cr-cover-phone[data-side="r"] { animation-delay: 0.3s; }
 @keyframes cr-phone-up { from { opacity: 0; translate: 0 90px; } to { opacity: 1; translate: 0 0; } }
-html:not([data-splash="skip"]) .cr-splash ~ main .cr-cover-pill { animation: cr-rise 0.7s cubic-bezier(0.16, 1, 0.3, 1) 1.5s both; }
-html:not([data-splash="skip"]) .cr-splash ~ main .cr-cover-phone { animation-delay: 1.75s; }
-html:not([data-splash="skip"]) .cr-splash ~ main .cr-cover-phone[data-side="c"] { animation-delay: 1.62s; }
-html:not([data-splash="skip"]) .cr-splash ~ main .cr-cover-phone[data-side="r"] { animation-delay: 1.88s; }
+html:not([data-splash="skip"]) .cr-splash ~ main .cr-cover-pill { animation: cr-rise 0.7s cubic-bezier(0.16, 1, 0.3, 1) 0.97s both; }
+html:not([data-splash="skip"]) .cr-splash ~ main .cr-cover-phone { animation-delay: 1.22s; }
+html:not([data-splash="skip"]) .cr-splash ~ main .cr-cover-phone[data-side="c"] { animation-delay: 1.09s; }
+html:not([data-splash="skip"]) .cr-splash ~ main .cr-cover-phone[data-side="r"] { animation-delay: 1.35s; }
 /* The card walls run down both edges on wide screens, fading top and bottom; narrower screens drop them. */
 @media (min-width: 1101px) {
   .cr-cover .cr-hero-wall { top: 96px; left: 0; right: 0; gap: 0; justify-content: space-between; padding: 0 clamp(28px, 3vw, 56px); }
@@ -1253,7 +1236,10 @@ html:not([data-splash="skip"]) .cr-splash ~ main .cr-cover-phone[data-side="r"] 
   background: var(--k-night);
 }
 
-/* Grounds. Each sets the colours its content reads in. */
+/* Grounds. Each sets the colours its content reads in.
+   The grain (Dec 27) is a plain see-through texture. It was a grey one blended in with soft-light,
+   which Safari redraws slowly; this one is matched to it (under 0.3 of a level out of 255 apart on
+   average), with a veil of the ground's own colour over it where soft-light faded it out. */
 .cr-g-emerald, .cr-g-ivory, .cr-g-black { position: relative; isolation: isolate; }
 .cr-site .cr-g-emerald, .cr-site .cr-hero.cr-cover {
   --h: #f6f2e9; --acc: #87a787; --sub: rgba(246, 242, 233, 0.86); --txt: rgba(246, 242, 233, 0.74);
@@ -1262,11 +1248,12 @@ html:not([data-splash="skip"]) .cr-splash ~ main .cr-cover-phone[data-side="r"] 
   color: var(--k-cream);
   background-color: var(--k-deep);
   background-image:
-    url(/kit/grain-soft.png),
-    radial-gradient(60% 34% at 50% 0%, rgba(47, 90, 71, 0.5), rgba(47, 90, 71, 0) 100%),
+    linear-gradient(180deg, rgba(31, 61, 49, 0) 0%, rgba(22, 43, 34, 0.1) 35%, rgba(12, 25, 19, 0.2) 70%, rgba(8, 16, 12, 0.5) 85%, rgba(3, 6, 5, 0.8) 100%),
+    url(/kit/ground/grain-emerald.webp),
+    radial-gradient(60% 100% at 50% 0%, rgba(47, 90, 71, 0.5), rgba(47, 90, 71, 0) 100%),
     linear-gradient(180deg, #1f3d31 0%, #0c1913 70%, #030605 100%);
-  background-size: 128px 128px, 100% 100%, 100% 100%;
-  background-blend-mode: soft-light, normal, normal;
+  background-size: 100% 100%, 128px 128px, 100% 34%, 100% 100%;
+  background-repeat: no-repeat, repeat, no-repeat, no-repeat;
 }
 .cr-site .cr-g-ivory {
   --h: #123a2e; --acc: #4e7a54; --sub: rgba(18, 58, 46, 0.84); --txt: rgba(18, 58, 46, 0.72);
@@ -1275,11 +1262,11 @@ html:not([data-splash="skip"]) .cr-splash ~ main .cr-cover-phone[data-side="r"] 
   color: var(--k-emerald);
   background-color: var(--k-cream);
   background-image:
-    url(/kit/grain-soft.png),
-    radial-gradient(60% 34% at 50% 0%, rgba(255, 255, 255, 0.7), rgba(255, 255, 255, 0) 100%),
+    url(/kit/ground/grain-ivory.webp),
+    radial-gradient(60% 100% at 50% 0%, rgba(255, 255, 255, 0.7), rgba(255, 255, 255, 0) 100%),
     linear-gradient(180deg, rgba(18, 58, 46, 0) 0%, rgba(18, 58, 46, 0.06) 100%);
-  background-size: 128px 128px, 100% 100%, 100% 100%;
-  background-blend-mode: soft-light, normal, normal;
+  background-size: 128px 128px, 100% 34%, 100% 100%;
+  background-repeat: repeat, no-repeat, no-repeat;
 }
 .cr-site .cr-g-black {
   --h: #f6f2e9; --acc: #87a787; --sub: rgba(246, 242, 233, 0.86); --txt: rgba(246, 242, 233, 0.72);
@@ -1287,19 +1274,37 @@ html:not([data-splash="skip"]) .cr-splash ~ main .cr-cover-phone[data-side="r"] 
   --card: var(--k-card); --card-line: var(--k-card-line); --floor: rgba(0, 0, 0, 0.7);
   color: var(--k-cream);
   background-color: var(--k-night);
-  background-image: url(/kit/grain-soft.png), linear-gradient(180deg, #0c1913 0%, #030605 100%);
-  background-size: 128px 128px, 100% 100%;
-  background-blend-mode: soft-light, normal;
+  background-image: linear-gradient(180deg, rgba(12, 25, 19, 0) 0%, rgba(8, 16, 12, 0.1) 50%, rgba(3, 6, 5, 0.6) 100%), url(/kit/ground/grain-night.webp), linear-gradient(180deg, #0c1913 0%, #030605 100%);
+  background-size: 100% 100%, 128px 128px, 100% 100%;
+  background-repeat: no-repeat, repeat, no-repeat;
 }
-/* The grid lives in the corners and fades out long before it reaches any words. */
+/* The grid lives in the corners and fades out long before it reaches any words. 18px squares, 1.5px
+   lines, gone 440px from the corner. Each corner is a small picture of exactly that (Dec 27): it used
+   to be a full-section grid under a mask of four circles, which every browser had to work out again
+   each time any part of the section was redrawn, and Safari could barely scroll past. round() keeps
+   the right and bottom corners on the same 18px squares as the left and top ones, at any size. */
 .cr-g-emerald::before, .cr-g-ivory::before, .cr-g-black::before {
   content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
-  background-image: linear-gradient(to right, var(--grid) 1.5px, transparent 1.5px), linear-gradient(to bottom, var(--grid) 1.5px, transparent 1.5px);
-  background-size: 18px 18px;
-  -webkit-mask-image: radial-gradient(circle 440px at 0 0, #000, transparent), radial-gradient(circle 440px at 100% 0, #000, transparent),
-    radial-gradient(circle 440px at 0 100%, #000, transparent), radial-gradient(circle 440px at 100% 100%, #000, transparent);
-  mask-image: radial-gradient(circle 440px at 0 0, #000, transparent), radial-gradient(circle 440px at 100% 0, #000, transparent),
-    radial-gradient(circle 440px at 0 100%, #000, transparent), radial-gradient(circle 440px at 100% 100%, #000, transparent);
+  background-image: url("/kit/ground/grid-light-tl@2x.webp"), url("/kit/ground/grid-light-tr@2x.webp"), url("/kit/ground/grid-light-bl@2x.webp"), url("/kit/ground/grid-light-br@2x.webp");
+  background-image: image-set(url("/kit/ground/grid-light-tl@1x.webp") 1x, url("/kit/ground/grid-light-tl@2x.webp") 2x), image-set(url("/kit/ground/grid-light-tr@1x.webp") 1x, url("/kit/ground/grid-light-tr@2x.webp") 2x), image-set(url("/kit/ground/grid-light-bl@1x.webp") 1x, url("/kit/ground/grid-light-bl@2x.webp") 2x), image-set(url("/kit/ground/grid-light-br@1x.webp") 1x, url("/kit/ground/grid-light-br@2x.webp") 2x);
+  background-size: 450px 450px; background-repeat: no-repeat;
+  background-position: 0 0, 100% 0, 0 100%, 100% 100%;
+  background-position: 0 0, round(up, 100%, 18px) 0, 0 round(up, 100%, 18px), round(up, 100%, 18px) round(up, 100%, 18px);
+}
+.cr-g-ivory::before {
+  background-image: url("/kit/ground/grid-dark-tl@2x.webp"), url("/kit/ground/grid-dark-tr@2x.webp"), url("/kit/ground/grid-dark-bl@2x.webp"), url("/kit/ground/grid-dark-br@2x.webp");
+  background-image: image-set(url("/kit/ground/grid-dark-tl@1x.webp") 1x, url("/kit/ground/grid-dark-tl@2x.webp") 2x), image-set(url("/kit/ground/grid-dark-tr@1x.webp") 1x, url("/kit/ground/grid-dark-tr@2x.webp") 2x), image-set(url("/kit/ground/grid-dark-bl@1x.webp") 1x, url("/kit/ground/grid-dark-bl@2x.webp") 2x), image-set(url("/kit/ground/grid-dark-br@1x.webp") 1x, url("/kit/ground/grid-dark-br@2x.webp") 2x);
+}
+.cr-g-black::before {
+  background-image: url("/kit/ground/grid-night-tl@2x.webp"), url("/kit/ground/grid-night-tr@2x.webp"), url("/kit/ground/grid-night-bl@2x.webp"), url("/kit/ground/grid-night-br@2x.webp");
+  background-image: image-set(url("/kit/ground/grid-night-tl@1x.webp") 1x, url("/kit/ground/grid-night-tl@2x.webp") 2x), image-set(url("/kit/ground/grid-night-tr@1x.webp") 1x, url("/kit/ground/grid-night-tr@2x.webp") 2x), image-set(url("/kit/ground/grid-night-bl@1x.webp") 1x, url("/kit/ground/grid-night-bl@2x.webp") 2x), image-set(url("/kit/ground/grid-night-br@1x.webp") 1x, url("/kit/ground/grid-night-br@2x.webp") 2x);
+}
+@media (max-width: 480px) {
+  /* A phone is narrower than two corners, so their fades meet: one picture holds both. */
+  .cr-g-emerald::before, .cr-g-ivory::before, .cr-g-black::before { background-size: 468px 450px; background-position: 0 0, 0 100%; background-position: 0 0, 0 round(up, 100%, 18px); }
+  .cr-g-emerald::before { background-image: url("/kit/ground/grid-light-phone-t@2x.webp"), url("/kit/ground/grid-light-phone-b@2x.webp"); background-image: image-set(url("/kit/ground/grid-light-phone-t@2x.webp") 2x, url("/kit/ground/grid-light-phone-t@3x.webp") 3x), image-set(url("/kit/ground/grid-light-phone-b@2x.webp") 2x, url("/kit/ground/grid-light-phone-b@3x.webp") 3x); }
+  .cr-g-ivory::before { background-image: url("/kit/ground/grid-dark-phone-t@2x.webp"), url("/kit/ground/grid-dark-phone-b@2x.webp"); background-image: image-set(url("/kit/ground/grid-dark-phone-t@2x.webp") 2x, url("/kit/ground/grid-dark-phone-t@3x.webp") 3x), image-set(url("/kit/ground/grid-dark-phone-b@2x.webp") 2x, url("/kit/ground/grid-dark-phone-b@3x.webp") 3x); }
+  .cr-g-black::before { background-image: url("/kit/ground/grid-night-phone-t@2x.webp"), url("/kit/ground/grid-night-phone-b@2x.webp"); background-image: image-set(url("/kit/ground/grid-night-phone-t@2x.webp") 2x, url("/kit/ground/grid-night-phone-t@3x.webp") 3x), image-set(url("/kit/ground/grid-night-phone-b@2x.webp") 2x, url("/kit/ground/grid-night-phone-b@3x.webp") 3x); }
 }
 /* The big CR, barely there: on the first section only, like the first slide of a carousel. */
 .cr-site .cr-hero::after {
@@ -1440,7 +1445,7 @@ html:not([data-splash="skip"]) .cr-splash ~ main .cr-cover-phone[data-side="r"] 
 
 /* ── The hero: the App Store cover ─────────────────────────────────────────────────── */
 .cr-site .cr-cover .cr-eyebrow { animation: cr-rise 0.7s cubic-bezier(0.16, 1, 0.3, 1) both; }
-html:not([data-splash="skip"]) .cr-splash ~ main .cr-cover .cr-eyebrow { animation-delay: 1.5s; }
+html:not([data-splash="skip"]) .cr-splash ~ main .cr-cover .cr-eyebrow { animation-delay: 0.97s; }
 .cr-cover-in { gap: 24px; }
 .cr-site .cr-cover .cr-hero-title { font-size: clamp(48px, min(6.2vw, 9.4svh), 96px); line-height: 0.98; }
 /* Three phones from the 3D model rise from the bottom edge: Activities in front, straight and
@@ -1543,8 +1548,8 @@ html:not([data-splash="skip"]) .cr-splash ~ main .cr-cover .cr-eyebrow { animati
 .cr-site .cr-hero-phone { animation-name: cr-hero-phone-in; }
 @keyframes cr-hero-phone-in { from { opacity: 0; transform: translateY(70px); } to { opacity: 1; transform: none; } }
 
-html:not([data-splash="skip"]) .cr-splash ~ main .cr-hero-phone { animation-delay: 1.62s; }
-html:not([data-splash="skip"]) .cr-splash ~ main .cr-hero-phone[data-side="back"] { animation-delay: 1.74s; }
+html:not([data-splash="skip"]) .cr-splash ~ main .cr-hero-phone { animation-delay: 1.09s; }
+html:not([data-splash="skip"]) .cr-splash ~ main .cr-hero-phone[data-side="back"] { animation-delay: 1.21s; }
 
 @media (min-width: 761px) and (max-width: 1060px) {
   .cr-hero-grid { grid-template-columns: minmax(0, 1fr); padding-top: 128px; gap: 40px; }
@@ -1654,7 +1659,9 @@ html:not([data-splash="skip"]) .cr-splash ~ main .cr-hero-phone[data-side="back"
   .cr-bento-officers { grid-template-areas: "portal portal" "excuses attend" "payouts payouts" "upcoming upcoming"; }
   .cr-site .cr-bento [data-area="attention"] { flex-direction: row; align-items: center; gap: 28px; }
   .cr-site .cr-bento [data-area="attention"] > .cr-tile-copy { flex: 1 1 0; }
-  .cr-site .cr-bento [data-area="attention"] > .cr-lifted { flex: 0 0 47%; margin-top: 0; }
+  /* min-width: 0, or the screen beside the words can't shrink below its full width: it ran off the
+     tile and squeezed the words into a 112px column (Dec 7). */
+  .cr-site .cr-bento [data-area="attention"] > .cr-lifted { flex: 0 0 47%; margin-top: 0; min-width: 0; }
   .cr-site .cr-also { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (max-width: 760px) {
@@ -1702,7 +1709,7 @@ html:not([data-splash="skip"]) .cr-splash ~ main .cr-hero-phone[data-side="back"
   background: radial-gradient(70% 50% at 50% 0%, rgba(47, 90, 71, 0.55), rgba(47, 90, 71, 0) 100%), linear-gradient(180deg, #1f3d31 0%, #0c1913 100%);
   box-shadow: 0 2px 4px rgba(18, 58, 46, 0.08), 0 40px 80px -40px rgba(18, 58, 46, 0.6);
 }
-.cr-site .cr-setup-stage::before { content: ""; position: absolute; inset: 0; z-index: -1; background: url(/kit/grain-soft.png) 0 0 / 128px 128px; mix-blend-mode: soft-light; opacity: 0.5; }
+.cr-site .cr-setup-stage::before { content: ""; position: absolute; inset: 0; z-index: -1; background: url(/kit/ground/grain-emerald.webp) 0 0 / 128px 128px; opacity: 0.5; }
 .cr-setup-clock { position: absolute; left: 32px; top: 28px; display: flex; flex-direction: column; gap: 2px; }
 .cr-site .cr-setup-clock span { font-family: var(--font-commissioner), Commissioner, sans-serif; font-weight: 600; font-size: 12px; letter-spacing: 0.26em; text-transform: uppercase; color: #87a787; }
 .cr-site .cr-setup-clock b { font-family: var(--display); font-weight: 900; font-size: 40px; line-height: 1; letter-spacing: -0.015em; color: #f6f2e9; font-variant-numeric: tabular-nums; }
@@ -1794,4 +1801,154 @@ html:not([data-splash="skip"]) .cr-splash ~ main .cr-hero-phone[data-side="back"
 }
 @media (min-width: 761px) {
   .cr-site .cr-rp-frame { -webkit-box-reflect: below 4px linear-gradient(to bottom, transparent 90%, rgba(255, 255, 255, 0.12)); }
+}
+
+/* ── images (Dec 7) ── */
+/* Sharp pictures. Nothing here changes what is shown, only how cleanly the browser draws it. */
+
+/* The cover's phones turn in 3D only while they are turned: HeroParallax sets data-tilt on the
+   stage while the pointer (or a finger) turns them, and takes it off once they are back at rest.
+   At rest they have no transform at all, so the renders are drawn straight onto the page instead
+   of from a 3D layer, which softened them (measured in Chrome; Safari is known to do it more). */
+.cr-site .cr-hero-stage:not([data-tilt]) .cr-hero-phone img { transform: none; }
+/* The back phone's 15% shade is in hero-back.webp itself now (the same render, multiplied by
+   0.85), so the image needs no filter. */
+.cr-site .cr-hero-phone[data-side="back"] img { filter: none; }
+/* Their rise-in keeps its start (opacity 0, 70px down) during the delay and lets go when it ends,
+   instead of holding a finished transform that kept each phone on its own layer. */
+.cr-site .cr-hero-phone { animation-fill-mode: backwards; }
+
+/* The phone rising from a tile's bottom edge: centred by layout (which lands on whole pixels)
+   rather than left: 50% and translateX(-50%), which left its frame and recording a fraction of a
+   pixel off the pixel grid. Same place, to within half a pixel. */
+.cr-site .cr-tile-phone .cr-phone { left: 0; right: 0; margin-inline: auto; transform: none; }
+
+/* The phone frame drawn as a background (over the roles captures, and in the floor reflections):
+   the 1100px render on 2x and 3x screens, the same file the phones' <img> picks (Phone.tsx). */
+.cr-site .cr-rp-frame::after, .cr-site .cr-how-frame::after, .cr-site .cr-phone-floor-in::after {
+  background-image: url(/kit/phone/frame.webp);
+  background-image: -webkit-image-set(url(/kit/phone/frame.webp) 1x, url(/kit/phone/frame-1100.webp) 2x);
+  background-image: image-set(url(/kit/phone/frame.webp) 1x, url(/kit/phone/frame-1100.webp) 2x);
+}
+
+/* ── perf (Dec 7) ── */
+/* The portal on a phone: the blank placeholder shown while the portal starts up was a full screen
+   tall, so the "web portal is for computers" note sat below it, off screen, until the script had
+   loaded (about 3 s on a phone on 4G), then jumped up: the whole screen shifted. Phones never show
+   the portal, so they skip the placeholder too and the note is there from the first paint. */
+@media (max-width: 760px), (max-height: 500px) and (pointer: coarse) {
+  .pt-boot { display: none; }
+}
+
+/* ── mobile (Dec 7) ────────────────────────────────────────────────────────────────
+   Phones and tablets only. Every rule here sits inside max-width: 1060px, so computers (1061px and
+   up) look exactly as before. What it does: taps of at least 44px (an invisible ::after widens a
+   pill or a link without changing how it looks), labels that sit centred and fit, lines that break
+   evenly, 16px body text, the safe areas of notched phones (the home, support, privacy and terms
+   pages set viewport-fit=cover, so the grounds run under the notch and the words stay clear of it),
+   a menu that fits a landscape phone, and landscape phones sized from the width, not the short
+   height. */
+@media (max-width: 1060px) {
+  /* Safe areas. Each ground runs edge to edge; its content steps in by the notch. env() is 0 on
+     every screen without one. */
+  .cr-site > main > section, .cr-site > .cr-footer { padding-left: env(safe-area-inset-left, 0px); padding-right: env(safe-area-inset-right, 0px); }
+  .cr-site.cr-legal .cr-lg-desk { padding-left: calc(16px + env(safe-area-inset-left, 0px)); padding-right: calc(16px + env(safe-area-inset-right, 0px)); }
+  .cr-nav { padding-left: calc(16px + env(safe-area-inset-left, 0px)); padding-right: calc(16px + env(safe-area-inset-right, 0px)); }
+
+  /* The menu: never taller than the screen (a landscape phone cut off the button), scrolling inside
+     itself without moving the page. */
+  .cr-site .cr-nav-menu { max-height: calc(100svh - 96px - env(safe-area-inset-bottom, 0px)); overflow-y: auto; overscroll-behavior: contain; }
+
+  /* Taps of 44px: the logo, the menu button and the nav's button (tablets), the cover's link. */
+  .cr-site .cr-brand { min-height: 44px; }
+  .cr-site .cr-burger { width: 44px; height: 44px; }
+  .cr-site .cr-nav-links a.cr-nav-cta { height: 44px; }
+  .cr-site .cr-cover .cr-link { display: inline-flex; align-items: center; min-height: 44px; }
+  /* Text links under a tile's copy and on the support cards: 44px tall, the text where it was. */
+  .cr-site .cr-tile-link { min-height: 44px; margin: 7.5px 0 -10.5px; }
+  .cr-site .cr-card-link { display: inline-flex; align-items: center; min-height: 44px; margin: -2.5px 0 -10.5px; }
+  .cr-site .cr-footer nav a { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; }
+  /* Pills keep their look; the tap area reaches 44px. */
+  .cr-site .cr-pause, .cr-site .cr-pt-tabs button, .cr-site .cr-doc-pills a, .cr-site.cr-legal .cr-lg-pills a, .cr-site .cr-lg-print,
+  .cr-site .cr-lg-particulars a, .cr-site .cr-pay-logo, .cr-site .cr-pay-fine a, .pt-phone-only .pt-btn { position: relative; }
+  .cr-site .cr-pause::after, .pt-phone-only .pt-btn::after { content: ""; position: absolute; inset: -4px 0; }
+  .cr-site .cr-pt-tabs button::after { content: ""; position: absolute; inset: -2px 0; }
+  .cr-site .cr-doc-pills a::after, .cr-site.cr-legal .cr-lg-pills a::after, .cr-site .cr-lg-print::after { content: ""; position: absolute; inset: -3px 0; }
+  .cr-site .cr-lg-particulars a::after { content: ""; position: absolute; inset: -12px 0; }
+  .cr-site .cr-pay-logo::after { content: ""; position: absolute; inset: -12px -4px; }
+  .cr-site .cr-pay-fine a::after { content: ""; position: absolute; inset: -12px -8px; }
+
+  /* Lines that break evenly: no lone word under a heading, an eyebrow or a short note. */
+  .cr-site .cr-eyebrow, .cr-site .cr-cta h2, .cr-site .cr-card h2, .cr-site .cr-faq summary, .cr-site .cr-faq-group h3,
+  .cr-site .cr-paper-body h2, .cr-site .cr-paper-body h3, .pt-phone-only h1 { text-wrap: balance; }
+  .cr-site .cr-hero-note, .cr-site .cr-cta-lead, .cr-site .cr-setup-text, .cr-site .cr-also span, .cr-site .cr-qa-item p, .cr-site .cr-hier-notes p,
+  .cr-site .cr-caption, .cr-site .cr-sub, .cr-site .cr-map-hint, .pt-phone-only p { text-wrap: pretty; }
+
+  /* The portal's sign-in (it shows on a tablet; phones get the note instead): the whole screen
+     without the browser's bars. */
+  .pt-auth { min-height: 100svh; }
+
+  /* The waiting room: a field brought up by the keyboard stays clear of the nav. */
+  .cr-site .cr-field input { scroll-margin: 96px 0 24px; }
+}
+
+/* Tablets and landscape phones (761 to 1060px). */
+@media (min-width: 761px) and (max-width: 1060px) {
+  /* The waiting room's four fields two by two, as on a computer, instead of three and one. */
+  .cr-launch-gfx .cr-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .cr-launch-gfx .cr-school-msg, .cr-launch-gfx .cr-form-error, .cr-launch-gfx .cr-submit { grid-column: 1 / -1; }
+  /* Roles and powers: the phones' width comes from the screen's height, which made them 28px wide on
+     a landscape phone. Never smaller than 170px. */
+  .cr-rp { --fw: min(252px, max(170px, calc((100svh - 330px) * 390 / 844))); }
+  /* The footer clears the home indicator. */
+  .cr-site .cr-footer-in { height: calc(96px + env(safe-area-inset-bottom, 0px)); padding-bottom: env(safe-area-inset-bottom, 0px); }
+}
+@media (min-width: 761px) and (max-width: 1060px) and (pointer: coarse) {
+  /* A school on the map is a 22 to 26px tap instead of 15px. */
+  .cr-site .cr-map .hit { r: 16px; }
+  /* Contents links far enough apart to tap. */
+  .cr-site.cr-legal .cr-paper-contents li { padding: 0; }
+  .cr-site.cr-legal .cr-paper-contents a { padding: 10px 0; }
+}
+/* The portal's sign-in on a tablet: 16px fields, so iPadOS doesn't zoom the page when one is
+   focused, and 44px taps (the fields themselves 44px tall). */
+@media (max-width: 1060px) and (pointer: coarse) {
+  .pt-auth .pt-field input { height: 44px; font-size: 16px; }
+  .pt-auth .pt-btn, .pt-auth .pt-auth-link, .pt-auth .pt-back { position: relative; }
+  .pt-auth .pt-btn::after { content: ""; position: absolute; inset: -2px 0; }
+  .pt-auth .pt-auth-link::after { content: ""; position: absolute; inset: -11px -4px; }
+  .pt-auth .pt-back::after { content: ""; position: absolute; inset: -12.5px 0; }
+}
+/* Landscape phones: the cover's phones fit the screen instead of standing 600px tall, and the
+   menu's links are 44px rows, so the button shows without scrolling the menu. */
+@media (min-width: 761px) and (max-width: 1060px) and (max-height: 600px) {
+  .cr-hero-stage { height: max(340px, calc(100svh - 24px)); }
+  .cr-site .cr-nav-menu a { padding-top: 8px; padding-bottom: 8px; }
+  .cr-site .cr-nav-menu a.cr-menu-cta { height: 44px; margin-top: 6px; }
+}
+
+/* Phones. */
+@media (max-width: 760px) {
+  .cr-rp { --fw: calc((100vw - 84px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)) / 2 - 14px); }
+
+  /* The six feature buttons and the three security levels: the label centred in its card (the
+     numbered rows' baseline alignment was pushing it to the left edge), and small enough to fit
+     ("Activities" was cut off below 360px). */
+  .cr-site .cr-tabs-grid .cr-tab, .cr-site .cr-tabs-dark.cr-tabs-scroll .cr-tab { align-items: center; }
+  .cr-site .cr-tabs-grid .cr-tab-short, .cr-site .cr-tabs-dark.cr-tabs-scroll .cr-tab-title { font-size: min(21px, 5.4vw); }
+  /* The web portal's four page buttons: less side padding, so "Security" stays inside its button
+     below 390px. */
+  .cr-site .cr-pt-tabs button { padding: 0 4px; }
+
+  /* Body text at 16px. */
+  .cr-site .cr-tile-copy p, .cr-site .cr-setup-text { font-size: 16px; }
+  .cr-site .cr-also span { font-size: 15px; }
+
+  /* Contents links far enough apart to tap. */
+  .cr-site.cr-legal .cr-paper-contents li { padding: 0; }
+  .cr-site.cr-legal .cr-paper-contents a { padding: 10px 0; }
+}
+/* The narrowest phones: the headline in three lines, not four. */
+@media (max-width: 340px) {
+  .cr-site .cr-cover .cr-hero-title { font-size: 40px; }
 }

@@ -6,6 +6,12 @@ import Title from "./Title";
 import { Lifted, TilePhone } from "./Phone";
 import { CLIPS } from "./media";
 
+// How wide each lifted card shows (phone, tablet, laptop, computer), so a 2x or 3x screen picks the
+// 3x cut (the -1290 files) when the 2x one would be stretched.
+const FEE_PLAN_SIZES = "(max-width: 760px) calc(100vw - 76px), (max-width: 1100px) calc(48vw - 50px), (max-width: 1199px) calc(32vw - 45px), 339px";
+const CARD_SIZES = "(max-width: 760px) calc(100vw - 76px), (max-width: 1100px) calc(50vw - 90px), (max-width: 1199px) calc(33.33vw - 85px), 315px";
+const ATTENTION_SIZES = "(max-width: 760px) calc(100vw - 76px), (max-width: 1100px) calc(47vw - 49px), (max-width: 1199px) calc(33.33vw - 85px), 315px";
+
 // The details, as a bento: one big tile beside smaller ones. A recording plays in the phone rising
 // from a tile's bottom edge; a still is a real piece of a screen, cut with even room above and below
 // and lifted off the tile, like the cards in the brand graphics. Then a strip of the smaller things. Everything shown is in the build that launches, on the demo org. The first
@@ -53,7 +59,7 @@ export default function Highlights() {
               </h3>
               <p>A member asks to split a membership fee, an officer approves it, and reminders come before each part.</p>
             </div>
-            <Lifted src="/kit/ui/fee-plan.webp" alt="Fall membership fee: $300 left of $450, 1 of 3 paid, and the next two payments" w={860} h={822} />
+            <Lifted src="/kit/ui/fee-plan.webp" hi="/kit/ui/fee-plan-1290.webp" sizes={FEE_PLAN_SIZES} alt="Fall membership fee: $300 left of $450, 1 of 3 paid, and the next two payments" w={860} h={822} />
           </article>
 
           <article className="cr-tile" data-area="pay" data-reveal>
@@ -63,7 +69,7 @@ export default function Highlights() {
               </h3>
               <p>Card, Apple Pay or bank account. Fees show before you pay, or send a link so someone else pays.</p>
             </div>
-            <Lifted src="/kit/ui/fee-pay.webp" alt="Pay $159.43. Includes $9.43 in fees, paid through Stripe. Pay the rest, or have someone else pay" w={860} h={432} />
+            <Lifted src="/kit/ui/fee-pay.webp" hi="/kit/ui/fee-pay-1290.webp" sizes={CARD_SIZES} alt="Pay $159.43. Includes $9.43 in fees, paid through Stripe. Pay the rest, or have someone else pay" w={860} h={432} />
           </article>
 
           <article className="cr-tile" data-area="points" data-reveal>
@@ -74,9 +80,9 @@ export default function Highlights() {
               <p>For showing up, or ask for them. Officers approve, and old points can expire.</p>
             </div>
             <div className="cr-stack">
-              <Lifted src="/kit/ui/points-request.webp" alt="Tabling at the org fair: 1 request, 2 points, closes Friday" w={860} h={203} />
-              <Lifted src="/kit/ui/points-going.webp" alt="Recruitment Cookout: going, 2 points, at the society house" w={860} h={203} />
-              <Lifted src="/kit/ui/points-attending.webp" alt="2 points for attending, earned when you’re marked present or late" w={860} h={168} />
+              <Lifted src="/kit/ui/points-request.webp" hi="/kit/ui/points-request-1290.webp" sizes={CARD_SIZES} alt="Tabling at the org fair: 1 request, 2 points, closes Friday" w={860} h={203} />
+              <Lifted src="/kit/ui/points-going.webp" hi="/kit/ui/points-going-1290.webp" sizes={CARD_SIZES} alt="Recruitment Cookout: going, 2 points, at the society house" w={860} h={203} />
+              <Lifted src="/kit/ui/points-attending.webp" hi="/kit/ui/points-attending-1290.webp" sizes={CARD_SIZES} alt="2 points for attending, earned when you’re marked present or late" w={860} h={168} />
             </div>
           </article>
 
@@ -103,7 +109,7 @@ export default function Highlights() {
               </h3>
               <p>One switch shows officers everything waiting: excuses, points requests, overdue fees and check-ins.</p>
             </div>
-            <Lifted src="/kit/ui/needs-attention.webp" alt="Admin view: 9 need attention, an overdue membership fee, attendance for tonight, and tabling this week" w={860} h={841} />
+            <Lifted src="/kit/ui/needs-attention.webp" hi="/kit/ui/needs-attention-1290.webp" sizes={ATTENTION_SIZES} alt="Admin view: 9 need attention, an overdue membership fee, attendance for tonight, and tabling this week" w={860} h={841} />
           </article>
         </div>
 

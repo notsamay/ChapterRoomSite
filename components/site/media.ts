@@ -6,17 +6,20 @@
 
 export type Clip = { src: string; poster: string };
 
-const clip = (name: string): Clip => ({ src: `/media/${name}.mp4`, poster: `/media/${name}-poster.jpg` });
+// The clips the home page shows were encoded again (Dec 7) from the original recordings, at their
+// full 860 × 1864 (430 × 932 points at 2x; feed and albums at 780, from their higher-quality
+// masters), with WebP posters from the first frame. The older JPEG posters stay for the rest.
+const clip = (name: string, poster: "jpg" | "webp" = "jpg"): Clip => ({ src: `/media/${name}.mp4`, poster: `/media/${name}-poster.${poster}` });
 
 export const CLIPS = {
   tour: clip("tour"),
   chat: clip("chat"),
   cross: clip("cross"),
-  albums: clip("albums"),
+  albums: clip("albums", "webp"),
   checkin: clip("checkin"),
   vouchers: clip("vouchers"),
   poll: clip("poll"),
-  feed: clip("feed"),
+  feed: clip("feed", "webp"),
   secOff: clip("sec-off"),
   secMedium: clip("sec-medium"),
   secMax: clip("sec-max"),
@@ -36,15 +39,15 @@ export const CLIPS = {
   tilePowers: clip("tile-powers"),
   tileReports: clip("tile-reports"),
   tilePaid: clip("tile-paid"),
-  eventCheckin: clip("event-checkin"),
-  activities: clip("activities"),
-  feePlan: clip("fee-plan"),
-  guestSales: clip("guest-sales"),
-  maxChat: clip("max-chat"),
-  excuseSwipe: clip("excuse-swipe"),
-  groupChat: clip("group-chat"),
+  eventCheckin: clip("event-checkin", "webp"),
+  activities: clip("activities", "webp"),
+  feePlan: clip("fee-plan", "webp"),
+  guestSales: clip("guest-sales", "webp"),
+  maxChat: clip("max-chat", "webp"),
+  excuseSwipe: clip("excuse-swipe", "webp"),
+  groupChat: clip("group-chat", "webp"),
   createEvent: clip("create-event"),
-  adminView: clip("admin-view"),
+  adminView: clip("admin-view", "webp"),
 } satisfies Record<string, Clip>;
 
 export const STILLS = {

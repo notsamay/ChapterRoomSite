@@ -21,6 +21,7 @@ Run all of these before you commit. Stop and fix at the first one that fails.
    - **Portal:** check it in both Light and Dark (the switch is at the bottom of its sidebar).
 
    For anything that moves (hovers, tabs, scrolling), watch it happen as well as checking the end state.
+   **Scroll it in Safari too**, not only Chrome. Blends, masks and big soft shadows that Chrome shrugs off can bring Safari to a crawl.
 
 ## 2. What the tests already cover
 
@@ -38,11 +39,20 @@ Run all of these before you commit. Stop and fix at the first one that fails.
 - The cover shows two phones from the 3D model with nothing floating over them, and the recordings play inside the 3D frame.
 - The big phones stand on a still reflection (no live mirror, no blend), recordings play only while on screen, and the setup ring rests until its section is on screen.
 - The cover's two phones turn gently towards the pointer while it is over them (the front one more), and settle back when it moves off them.
-- On a fresh visit, the opening screen writes the logo on the way the app's splash does (castle, then "chapter room" in the pen's order), on the green grounds' grain.
+- On a fresh visit, the opening screen is plain, like the app's launch screen: the logo standing still in the middle of flat Emerald, nothing moving, then the page.
 - Every home page section after the cover starts with an eyebrow.
 - Terms and Privacy read like the company documents: the running header, particulars with the last-updated date, the notice, “Section 1” headings, and contents links that all land.
 - The policies match the app: Off, Medium and Max; no fee placeholder; deletion under Profile › Privacy and safety.
 - The copy rules below hold on every page tested.
+- Pictures are sharp: the cover phones, the phone frames, the recordings and the portal pages have at least as many pixels as the screen shows; on a 3x phone the Highlights cards and the setup screens load their 3x files, and a 1x computer loads the smaller ones.
+- Scrolling stays light: section backgrounds use no blending or masks (Safari can barely scroll past those), fades give their layer back once the page is at rest, recordings start only when the page is still, and the map's labels aren't drawn until a school is pointed at.
+- The nav takes the colour of the section under it.
+- Loading: each page preloads its first screen's fonts, the opening screen needs no files of its own, and files in `public/` are cached for a while.
+
+**Phones and tablets (`e2e/mobile.spec.ts`):**
+- The menu closes on a tap outside it and on a link, and fits the screen with its button showing.
+- In the waiting room, Return goes to the next field and sends from Phone; on a tablet the four fields sit two by two.
+- The feature and security buttons' labels are centred and fit; the roles phones are a readable size; the Needs attention screen stays inside its tile.
 
 **Portal (`e2e/portal.spec.ts`):**
 - Every page loads in Light and in Dark with no errors and no sideways scrolling.
@@ -61,6 +71,9 @@ Run all of these before you commit. Stop and fix at the first one that fails.
 - `e2e/fixtures/backend.ts` answers every table, function and storage call inside the browser from the fixture org in `e2e/fixtures/org.ts`, and records what was sent.
 - Each test plants a signed-in session for one fixture member.
 - A select naming a column a migration removed (or one a migration hasn’t added yet) gets a 400, as the real database answers.
+- Sends at most 1,000 rows per answer, as Supabase does, so a read that forgets to ask for the rest shows up as a wrong count.
+- A big org: every reply past row 1,000 counts, a long list draws every row, and names on screen don’t ask the site for their pages.
+- A change reads back only the tables it touches, and a refused one goes back to what the server has.
 - Covers the three access states, and checks the select lists and function calls the portal sends, the server’s waiting counts, and that a refusal is shown and the real state comes back.
 
 ## 3. Adding tests

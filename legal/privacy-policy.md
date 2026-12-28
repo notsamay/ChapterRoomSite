@@ -1,6 +1,6 @@
 # Privacy Policy
 
-**Last updated: December 5, 2026**
+**Last updated: December 27, 2026**
 
 ## 1. Who we are and what this covers
 
@@ -18,13 +18,14 @@ Questions or requests: **support@joinchapterroom.com**.
 | Messages, posts, polls, photos and videos you post, and the nickname you use in a chat or feed | To deliver them to the people you sent them to | The chapter, group, chat or feed you posted them in |
 | Your location when you tap Check in | To confirm you are at the event | You, and officers whose role can manage excuses and payments |
 | Your location when you vote in a poll set to Max | To confirm you are at the poll’s place | Nobody. It is checked once and not kept |
+| An event address an officer types, and the area around their phone if location is allowed | To suggest addresses | OpenStreetMap, which runs the address search |
 | Excuse requests and the reason you give | So your officers can approve or deny them | Officers whose role can manage excuses and payments |
 | Security logs in chats, feeds and albums set to Medium or Max | So the chapter knows when something was captured | Officers whose role can manage security |
-| Payment status for membership fees and other items | So you and your officers know what is paid | You, and officers whose role can manage excuses and payments. Card and bank details go to Stripe, never to us |
+| Payment status for membership fees and other items | So you and your officers know what is paid | You, and officers whose role can manage excuses and payments. Card and bank details, and the billing country and ZIP code, go to Stripe, never to us |
 | A guest’s name and email | To send tickets and let the guest in | The chapter’s officers for that event |
 | Reports you make | To keep Chapter Room safe | Your chapter’s moderators and Chapter Room’s own moderators |
 
-We do not sell personal information. We do not sell or share location. We do not run advertising or ad tracking in the app or on the website.
+We do not sell personal information or location. We do not run advertising or ad tracking in the app or on the website.
 
 ## 3. Information we collect
 
@@ -38,7 +39,9 @@ Chapters run on a roster that their officers control. Officers share an invite c
 
 ### Content you post
 
-We store the messages, posts, comments, polls, photos and videos you post so we can show them to the people you sent them to, along with your reactions and any nickname and photo you use in a particular chat or feed. Photos and videos in chats and albums only open for members of that chat or album. A copied link does not work outside the app.
+We store the messages, posts, comments, polls, photos and videos you post so we can show them to the people you sent them to, along with your reactions and any nickname and photo you use in a particular chat or feed. Photos and videos in chats and albums only open for members of that chat or album. A copied link does not work outside the app. Videos you record in the app include their sound.
+
+We also keep track of how far you have read in each chat and feed, so the app can show what is new to you.
 
 When you send a link in a chat or feed, our server visits that page to show its title in a preview card. The page sees our server, not you. Links are never previewed in spaces set to Max.
 
@@ -56,9 +59,11 @@ Chapter Room checks attendance by location. Here is exactly how that works:
 - We reject a check-in when your phone reports a mocked location or a reading too weak to verify.
 - A poll set to Max can only be voted on at its place. When you vote in one, the app reads your location once and we check it against the poll’s place. **That location is not stored.** Only your vote is.
 - Officers can use their own current location to set where an event or poll takes place. That location becomes the event’s or the poll’s place.
-- The app never reads your location in the background, or at any time other than when you tap Check in, vote in a Max poll, or ask it to use your current location.
+- If you have already allowed location, the app also reads it when you open an event you need to check in to while check-in is open, or a Max poll, to show how far away you are. **That reading stays on your phone.**
+- When an officer types the address of an event, the text goes to OpenStreetMap, which suggests matching addresses. If that officer has allowed location, we also send the area around their phone’s last known location, about 100 miles across, so that nearby places come first. We do not send a name or an account with it. As with any website, OpenStreetMap can see the internet address the request came from.
+- The app never reads your location in the background, or at any other time.
 
-Check-in locations are kept with the attendance record and are deleted with the event or with your account. Precise location is treated as sensitive information under many state privacy laws. We only read it with the location permission you grant your device, and only at the moments described above. You can revoke that permission at any time in your device settings, but check-in and voting in Max polls will not work without it.
+Check-in locations are kept with the attendance record and are deleted when the event is deleted. Deleting your account takes your name off the record but does not remove the location by itself. You can ask us to remove it, as described in Section 7. Precise location is treated as sensitive information under many state privacy laws. We only read it with the location permission you grant your device, and only at the moments described above. You can revoke that permission at any time in your device settings, but check-in and voting in Max polls will not work without it.
 
 ### Security levels and security logs
 
@@ -72,11 +77,13 @@ The level is shown at the top of every chat, feed and album. The chapter decides
 
 ### Payments
 
-Membership fees, merch, tickets and other items are paid through Stripe. You can pay by card, Apple Pay or US bank account. Your card, Apple Pay and bank details go straight to Stripe over an encrypted connection. We never receive or store your full card or account number. We receive a payment reference, the amount, the payment status and basic details of the payment method, such as the card brand and last four digits, so we can show you and your officers what is paid and what is owed.
+Membership fees, merch, tickets and other items are paid through Stripe. You can pay by card, Apple Pay or US bank account. Your card, Apple Pay and bank details go straight to Stripe over an encrypted connection. We never receive or store your full card or account number. We receive a payment reference, the amount, the payment status and basic details of the payment method, such as the card brand and last four digits, so we can show you and your officers what is paid and what is owed. When you add a card, Stripe’s form also asks for your billing country and ZIP code.
+
+Stripe’s software inside the app also collects technical information about your device and how the payment screens are used. Stripe uses it to prevent fraud and to run its service.
 
 When someone pays for a member through a “Have someone else pay” link, they enter their payment details and receipt email on Stripe’s form. We receive the payment’s result, not their payment details.
 
-Officers who set up payouts create a Stripe connected account for the chapter. To do that they give Stripe identity, tax and bank account information directly. That information goes to Stripe under the Stripe Connected Account Agreement, not to us, though Stripe shares verification status and payout details with us so the chapter can use the feature.
+Officers who set up payouts create a Stripe connected account for the chapter. The chapter’s bank details go straight to Stripe and never reach our servers. The chapter’s tax ID (EIN) passes through our server on its way to Stripe, and we do not store it. We also give Stripe the time and the internet address from which the officer agreed to its terms, which Stripe requires. If Stripe needs anything else, the officer gives it to Stripe directly. Stripe holds this information under the Stripe Connected Account Agreement and shares verification status and payout details with us so the chapter can use the feature.
 
 Stripe receives personal data and processes it in accordance with [Stripe’s Privacy Policy](https://stripe.com/privacy).
 
@@ -90,7 +97,7 @@ You can report a message, post, photo or member. We store the report, what was r
 
 ### Device and technical information
 
-The app collects a push notification token, your device model and operating system version, the app version, and crash reports so we can send notifications and fix problems. Our servers log IP addresses, request times and the actions taken, which we keep for security and troubleshooting.
+The app collects a push notification token, your device model and operating system version, the app version, and crash reports so we can send notifications and fix problems. Crash reports do not carry your name or account. Our servers log IP addresses, request times and the actions taken, which we keep for security and troubleshooting.
 
 ### Website, web portal and waitlist
 
@@ -134,17 +141,18 @@ We share personal information only in these cases:
 - **Your chapter.** Members and officers see your information according to the roles and powers your chapter sets, as described above. In a chat you share with another chapter, that chapter’s members see what you post there.
 - **Stripe**, for payments and chapter payouts. See [Stripe’s Privacy Policy](https://stripe.com/privacy).
 - **Service providers** who host our database and files (Supabase), deliver push notifications and crash reports (Google Firebase), and send email. They act on our instructions and may not use your information for their own purposes. Apple and Google also deliver push notifications and distribute the app.
+- **OpenStreetMap**, which suggests addresses when an officer creates an event. It receives what Section 3 describes under “Attendance and location”.
 - **Google**, which hosts the spreadsheet our website waitlist writes to.
 - **Law enforcement or others when the law requires it**, such as in response to a subpoena or court order, or when necessary to protect someone’s safety.
 - **A successor**, if Chapter Room is acquired or merges with another company. This policy would continue to apply to your information.
 
-We do not sell personal information, and we do not share it for targeted advertising. We do not sell or share location with anyone.
+We do not sell personal information, and we do not share it for targeted advertising. We do not sell location, and we share it only as this policy describes: with your chapter’s officers when you check in, and as an area with OpenStreetMap when an officer searches for an address.
 
 ## 7. How long we keep information
 
 - **Your account** and the information in it: for as long as your account is active.
-- **When you delete your account:** your sign-in is deleted straight away, your name and photo are removed from your profile, and you are taken out of your chapter and its chats, feeds and groups. Messages and posts you sent stay in the conversations they were sent to, because other people are part of them, and they keep the name they were sent under. You can ask us to remove them: email support@joinchapterroom.com with the subject line “Privacy request”. Attendance, membership fee and security records that belong to the chapter are kept under the chapter’s control but no longer link to a profile.
-- **Check-in locations:** with the attendance record, until the event or your account is deleted.
+- **When you delete your account:** your sign-in is deleted straight away, your name and photo are removed from your profile, and you are taken out of your chapter and its chats, feeds and groups. Messages, posts, photos and videos you sent stay where you sent them, because other people are part of those conversations, and they keep the name they were sent under. You can ask us to remove them: email support@joinchapterroom.com with the subject line “Privacy request”. Attendance, membership fee and security records that belong to the chapter, including the location kept with each check-in and any image in the security log, stay under the chapter’s control but no longer link to a profile with your name.
+- **Check-in locations:** with the attendance record, until the event is deleted or you ask us to remove them.
 - **Backups:** deleted information may persist in encrypted backups for up to 90 days before it is overwritten.
 - **Payment records:** kept as long as tax and financial regulations require.
 - **Guest orders:** kept with the event’s records, and for as long as tax and financial regulations require.

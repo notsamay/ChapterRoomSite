@@ -49,6 +49,10 @@ export default function PortalTour({
             <img
               key={s.id}
               src={i === 0 || seen ? `/kit/portal/${s.id}.webp` : undefined}
+              // Phones show the window about 300–360px wide: they get a 1280px copy, drawn from fewer
+              // pixels and so sharper than the browser shrinking the 2000px one; computers keep 2000.
+              srcSet={i === 0 || seen ? `/kit/portal/${s.id}-1280.webp 1280w, /kit/portal/${s.id}.webp 2000w` : undefined}
+              sizes="(max-width: 760px) calc(100vw - 76px), (max-width: 1100px) calc(100vw - 104px), 705px"
               alt=""
               width={2000}
               height={1299}

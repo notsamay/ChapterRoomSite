@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
-import { FakeSupabase } from "./fixtures/backend";
-import { STATES, type Handle } from "./fixtures/org";
+import { FakeSupabase, MAX_ROWS } from "./fixtures/backend";
+import { CHAPTER, ROLES, STATES, type Handle } from "./fixtures/org";
 import { expectCopyRules, expectNoSideScroll, watchErrors } from "./helpers";
 
 // The officer portal in live mode against a fake Supabase (TESTING.md §4.6). The "live" project
@@ -371,5 +371,95 @@ test.describe("part 2 (20261202 and 20261203)", () => {
     await expect(mine).toContainText("Your own: another officer decides");
     await expect(mine.getByRole("button", { name: /Approve|Deny/ })).toHaveCount(0);
     await expect(page.getByRole("button", { name: /Approve all/ })).toHaveCount(0);
+  });
+});
+
+// ── Big orgs and quick changes ───────────────────────────────────────────────────────────────────
+
+test.describe("big orgs", () => {
+  /** [people] more members, each with a reply to every one of [events] past events. */
+  function grow(fake: FakeSupabase, people: number, events: number) {
+    const t = fake.tables;
+    const past = t.events.find((e) => e.id === "e-past")!;
+    const joined = new Date(Date.now() - 300 * 864e5).toISOString();
+    for (let i = 0; i < people; i++) {
+      const n = String(i).padStart(4, "0");
+      t.members.push({ id: `big-${n}`, chapter_id: CHAPTER, first_name: "Big", last_name: n, role_id: ROLES.member.id, prior_role_id: null, suspended: false, created_at: joined });
+    }
+    for (let e = 0; e < events; e++) {
+      t.events.push({ ...past, id: `big-e${e}`, title: `Big meeting ${e}`, space_chat_id: null, space_feed_id: null, audience_roles: [ROLES.member.id], audience_groups: [] });
+      for (let i = 0; i < people; i++) {
+        const n = String(i).padStart(4, "0");
+        t.event_rsvps.push({ id: `big-r${e}-${n}`, event_id: `big-e${e}`, chapter_id: CHAPTER, member_id: `big-${n}`, status: "going", attendance_status: "present", checked_in_at: past.starts_at, excuse_category: null, excuse_status: null, updated_at: past.starts_at });
+      }
+    }
+  }
+
+  test("replies past the server's 1,000-row answer all count", async ({ page }) => {
+    const fake = await open(page);
+    grow(fake, 260, 9);
+    expect(fake.tables.event_rsvps.length).toBeGreaterThan(2 * MAX_ROWS);
+    await page.goto("/portal/events?event=big-e8");
+    // Every one of the last event's 260 replies, which are all past row 2,000.
+    await expect(page.locator(".pt-attendance tr", { hasText: "Big 0259" }).getByRole("radio", { name: "On time" })).toHaveAttribute("aria-checked", "true");
+    await expect(page.locator('.pt-attendance [role="radio"][data-k="present"][aria-checked="true"]')).toHaveCount(260);
+  });
+
+  test("a long list draws every row without a scroll, and search finds one far down", async ({ page }) => {
+    const fake = await open(page);
+    grow(fake, 260, 1);
+    await page.goto("/portal/members");
+    await expect(page.locator("tbody tr", { hasText: "Big 0" })).toHaveCount(260);
+    await page.locator(".pt-main .pt-search input").fill("big 0259");
+    await expect(page.locator("tbody tr")).toHaveCount(1);
+    await expect(page.locator("tbody tr")).toContainText("Big 0259");
+  });
+
+  test("names on screen don't ask the site for their pages until one is pointed at", async ({ page }) => {
+    const asked: string[] = [];
+    page.on("request", (r) => {
+      if (/\/portal\/members\?m=/.test(r.url())) asked.push(r.url());
+    });
+    await open(page);
+    await page.goto("/portal/events?event=e-past");
+    const name = page.locator(".pt-attendance .pt-name-link").first();
+    await expect(name).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    expect(asked).toEqual([]);
+    await name.hover();
+    await expect.poll(() => asked.length).toBe(1);
+  });
+});
+
+test.describe("a change", () => {
+  test("reads back only what it touched, and shows", async ({ page }) => {
+    const fake = await open(page);
+    await page.goto("/portal/security");
+    const review = page.getByRole("button", { name: "Mark reviewed" }).first();
+    await expect(review).toBeVisible();
+    await page.waitForLoadState("networkidle");
+    const before = fake.sent.length;
+    await review.click();
+    await expect(page.getByRole("radio", { name: /^Not reviewed\s*$/ })).toBeVisible();
+    await expect.poll(() => fake.sent.slice(before).some((s) => s.table === "security_events")).toBe(true);
+    await page.waitForLoadState("networkidle");
+    const after = new Set(fake.sent.slice(before).map((s) => s.fn ?? s.table));
+    expect(Array.from(after).filter((x) => !["mark_security_reviewed", "security_events", "officer_waiting_counts", "admin_audit"].includes(String(x)))).toEqual([]);
+    await expect(page.getByRole("radio", { name: /^Not reviewed\s*$/ })).toBeVisible();
+  });
+
+  test("a refused attendance mark goes back to what the server has", async ({ page }) => {
+    const fake = await open(page);
+    fake.rpcs.set_attendance_status = () => ({ error: "That event is locked" });
+    await page.goto("/portal/events?event=e-past");
+    const row = page.locator(".pt-attendance tr", { hasText: "Ben Member" });
+    const was = row.locator('[role="radio"][aria-checked="true"]');
+    await expect(row).toBeVisible();
+    const had = (await was.count()) ? await was.first().getAttribute("data-k") : null;
+    const other = had === "absent" ? "Late" : "Missed";
+    await row.getByRole("radio", { name: other }).click();
+    await toast(page, "That event is locked");
+    await expect(row.getByRole("radio", { name: other })).toHaveAttribute("aria-checked", "false");
+    if (had) await expect(row.locator(`[data-k="${had}"]`)).toHaveAttribute("aria-checked", "true");
   });
 });

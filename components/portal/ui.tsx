@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, type ReactNode } from "react";
+import { useRouter } from "next/navigation";
+import { startTransition, useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { initials } from "./data";
 
 // Small building blocks shared by every portal page. Colours live in portal.css as light and dark
@@ -178,8 +179,13 @@ function useEscape(open: boolean, onClose: () => void) {
 
 /** A member's name that opens their record on Members (role, groups, attendance, payments). */
 export function MemberLink({ id, children, className }: { id: string; children: ReactNode; className?: string }) {
+  const router = useRouter();
+  const href = `/portal/members?m=${id}`;
+  // Left to itself, Next asks the site for every name on screen in advance. This asks for one, once
+  // it's pointed at.
+  const ready = () => router.prefetch(href);
   return (
-    <Link href={`/portal/members?m=${id}`} className={`pt-name-link${className ? ` ${className}` : ""}`} onClick={(e) => e.stopPropagation()}>
+    <Link href={href} prefetch={false} onMouseEnter={ready} onFocus={ready} className={`pt-name-link${className ? ` ${className}` : ""}`} onClick={(e) => e.stopPropagation()}>
       {children}
     </Link>
   );
@@ -202,6 +208,29 @@ export function SearchBox({ value, onChange, placeholder, label }: { value: stri
       </kbd>
     </label>
   );
+}
+
+/**
+ * The first rows of a long list now, and the rest straight after, in the background: the page shows
+ * at once and stays quick to touch while the rows below the screen are drawn. Nothing waits for a
+ * scroll, so the browser's own Find reaches every row.
+ */
+export function useStaged<T>(rows: readonly T[], first = 30): readonly T[] {
+  const [all, setAll] = useState(rows.length <= first);
+  useEffect(() => {
+    if (!all) startTransition(() => setAll(true));
+  }, [all]);
+  return all ? rows : rows.slice(0, first);
+}
+
+const useBeforePaint = typeof window === "undefined" ? useEffect : useLayoutEffect;
+/** One function for the life of the component that always runs the latest [fn], so a row it's handed to doesn't draw again. */
+export function useSteady<A extends unknown[], R>(fn: (...args: A) => R): (...args: A) => R {
+  const latest = useRef(fn);
+  useBeforePaint(() => {
+    latest.current = fn;
+  });
+  return useCallback((...args: A) => latest.current(...args), []);
 }
 
 export const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -232,8 +261,18 @@ export function downloadCsv(name: string, rows: (string | number)[][]) {
   URL.revokeObjectURL(a.href);
 }
 
-export const when = (t: number, opts: Intl.DateTimeFormatOptions = { month: "short", day: "numeric" }) => new Date(t).toLocaleDateString("en-US", opts);
-export const time = (t: number) => new Date(t).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+// One formatter for each shape, kept: toLocaleDateString makes a new one on every call, and a list
+// of 500 rows asked for 1,000 of them.
+const formats = new Map<string, Intl.DateTimeFormat>();
+function format(opts: Intl.DateTimeFormatOptions) {
+  const key = JSON.stringify(opts);
+  let f = formats.get(key);
+  if (!f) formats.set(key, (f = new Intl.DateTimeFormat("en-US", opts)));
+  return f;
+}
+const dateText = (t: number, opts: Intl.DateTimeFormatOptions) => (Number.isNaN(t) ? "Invalid Date" : format(opts).format(t));
+export const when = (t: number, opts: Intl.DateTimeFormatOptions = { month: "short", day: "numeric" }) => dateText(t, opts);
+export const time = (t: number) => dateText(t, { hour: "numeric", minute: "2-digit" });
 export function ago(t: number) {
   const s = Math.round((Date.now() - t) / 1000);
   if (s < 60) return "just now";

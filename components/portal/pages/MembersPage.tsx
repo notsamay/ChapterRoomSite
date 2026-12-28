@@ -2,10 +2,10 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
-import { actOnBlock, assignableRoles, attendanceRate, can, excusesBy, feeFor, fullName, isTop, money, owesFee, sections, topRole, type Chapter, type Member } from "../data";
+import { memo, useDeferredValue, useEffect, useMemo, useState } from "react";
+import { actOnBlock, assignableRoles, attendanceRate, byName, can, excusesBy, feeFor, feeSummaries, fullName, groupOf, isTop, memberOf, money, owesFee, roleOf, sections, topRole, type Chapter, type Group, type Member } from "../data";
 import { usePortal } from "../store";
-import { ago, Avatar, Badge, Button, Check, Drawer, Empty, Gate, Icon, Modal, PageHead, SearchBox, downloadCsv, plural, when } from "../ui";
+import { ago, Avatar, Badge, Button, Check, Drawer, Empty, Gate, Icon, Modal, PageHead, SearchBox, downloadCsv, plural, useStaged, useSteady, when } from "../ui";
 
 // Members: the whole roster in one table. Search and filter, sort by any column, select any number
 // of rows, then change their role, add them to a group, suspend them (with a reason) or remove them.
@@ -23,19 +23,7 @@ type Status = "all" | "active" | "suspended" | "overdue" | "low";
 type SortKey = "name" | "role" | "attendance" | "fees" | "joined";
 const LOW = 70; // attendance under this shows red, and is what "Low attendance" filters on
 
-function feeSummary(c: Chapter, m: Member) {
-  let left = 0;
-  let overdue = 0;
-  let owed = 0;
-  for (const f of c.fees.filter((x) => x.membership)) {
-    if (!owesFee(c, f).some((x) => x.id === m.id)) continue;
-    owed += 1;
-    const s = feeFor(f, m.id);
-    left += s.left;
-    if (s.status === "overdue") overdue += s.left;
-  }
-  return { owed, left, overdue };
-}
+const NO_FEES = { owed: 0, left: 0, overdue: 0 };
 
 export default function MembersPage() {
   const { chapter } = usePortal();
@@ -46,12 +34,92 @@ export default function MembersPage() {
   );
 }
 
+type RowProps = {
+  m: Member;
+  tone: number;
+  you: boolean;
+  on: boolean;
+  role: string;
+  groups: Group[];
+  rate: number | null;
+  fees: boolean;
+  owed: number;
+  left: number;
+  overdue: number;
+  onOpen: (id: string) => void;
+  onToggle: (id: string, on: boolean) => void;
+};
+/** One member. Drawn again only when something in it changes, not on every keystroke or tick. */
+const MemberRow = memo(function MemberRow({ m, tone, you, on, role, groups, rate, fees, owed, left, overdue, onOpen, onToggle }: RowProps) {
+  const inGroups = m.groups.map((id) => groups.find((g) => g.id === id)?.name ?? "");
+  return (
+    <tr data-on={on} onClick={() => onOpen(m.id)}>
+      <td className="pt-col-check" onClick={(e) => e.stopPropagation()}>
+        <Check checked={on} onChange={(v) => onToggle(m.id, v)} label={`Select ${fullName(m)}`} />
+      </td>
+      <td>
+        <span className="pt-person">
+          <Avatar name={fullName(m)} size={32} tone={tone} />
+          <span>
+            <b>
+              {fullName(m)}
+              {you && <span className="pt-you">You</span>}
+            </b>
+            {m.email && <small>{m.email}</small>}
+          </span>
+        </span>
+      </td>
+      <td>{m.suspended ? <Badge tone="bad">Suspended</Badge> : <Badge tone="dark">{role}</Badge>}</td>
+      <td className="pt-hide-s">
+        <span className="pt-chips" title={inGroups.join(", ")}>
+          {inGroups.slice(0, 2).map((name, k) => (
+            <span key={m.groups[k]} className="pt-chip">
+              {name}
+            </span>
+          ))}
+          {inGroups.length > 2 && <span className="pt-chip pt-chip-more">+{inGroups.length - 2}</span>}
+        </span>
+      </td>
+      <td>
+        {rate === null ? (
+          <span className="pt-muted" title="No required events yet">
+            —
+          </span>
+        ) : (
+          <span className="pt-rate" data-low={rate < LOW}>
+            <span className="pt-meter" aria-hidden="true">
+              <span style={{ width: `${rate}%` }} />
+            </span>
+            {rate}%
+          </span>
+        )}
+      </td>
+      {fees && (
+        <td>
+          {owed === 0 ? (
+            <span className="pt-muted" title="No membership fee applies to them">
+              —
+            </span>
+          ) : overdue ? (
+            <Badge tone="bad">{money(overdue)} overdue</Badge>
+          ) : left ? (
+            <Badge tone="warn">{money(left)} left</Badge>
+          ) : (
+            <Badge tone="good">Paid</Badge>
+          )}
+        </td>
+      )}
+      <td className="pt-hide-s pt-hide-m pt-muted pt-nowrap">{when(new Date(m.joined).getTime(), { month: "short", year: "numeric" })}</td>
+    </tr>
+  );
+});
+
 /** Who a bulk action can act on, and who it leaves out with why (the app's _actable). */
 function actable(c: Chapter, ids: string[], founder: boolean, also?: (m: Member) => string | null) {
   const ok: string[] = [];
   const out: { m: Member; why: string }[] = [];
   for (const id of ids) {
-    const m = c.members.find((x) => x.id === id);
+    const m = memberOf(c, id);
     if (!m) continue;
     const why = actOnBlock(c, m, founder) ?? also?.(m) ?? null;
     if (why) out.push({ m, why });
@@ -105,18 +173,22 @@ function MembersInner() {
     router.replace(s ? `/portal/members?${s}` : "/portal/members", { scroll: false });
   };
 
-  const rank = (id: string) => c.roles.find((r) => r.id === id)?.rank ?? 99999;
-  const roleName = (id: string) => c.roles.find((r) => r.id === id)?.name ?? "";
-  const groupName = (id: string) => c.groups.find((g) => g.id === id)?.name ?? "";
+  const rank = (id: string) => roleOf(c, id)?.rank ?? 99999;
+  const roleName = (id: string) => roleOf(c, id)?.name ?? "";
+  const groupName = (id: string) => groupOf(c, id)?.name ?? "";
+  const fees = useMemo(() => feeSummaries(c), [c]);
+  const feeOf = (id: string) => fees.get(id) ?? NO_FEES;
+  // The box shows each letter at once; the list follows as soon as it can.
+  const find = useDeferredValue(q);
 
   const rows = useMemo(() => {
-    const needle = q.trim().toLowerCase();
+    const needle = find.trim().toLowerCase();
     const by: Record<SortKey, (a: Member, b: Member) => number> = {
-      name: (a, b) => fullName(a).localeCompare(fullName(b)),
+      name: byName,
       role: (a, b) => rank(a.roleId) - rank(b.roleId),
       // Members with no required events yet sort last either way.
       attendance: (a, b) => (attendanceRate(c, a.id) ?? 999 * sort.dir) - (attendanceRate(c, b.id) ?? 999 * sort.dir),
-      fees: (a, b) => feeSummary(c, a).overdue - feeSummary(c, b).overdue || feeSummary(c, a).left - feeSummary(c, b).left,
+      fees: (a, b) => feeOf(a.id).overdue - feeOf(b.id).overdue || feeOf(a.id).left - feeOf(b.id).left,
       joined: (a, b) => a.joined.localeCompare(b.joined),
     };
     return c.members
@@ -126,25 +198,28 @@ function MembersInner() {
       .filter((m) => {
         if (status === "active") return !m.suspended;
         if (status === "suspended") return m.suspended;
-        if (status === "overdue") return see.fees && feeSummary(c, m).overdue > 0;
+        if (status === "overdue") return see.fees && feeOf(m.id).overdue > 0;
         if (status === "low") return (attendanceRate(c, m.id) ?? 100) < LOW;
         return true;
       })
-      .sort((a, b) => by[sort.key](a, b) * sort.dir || fullName(a).localeCompare(fullName(b)));
+      .sort((a, b) => by[sort.key](a, b) * sort.dir || byName(a, b));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [c, q, role, group, status, sort]);
+  }, [c, find, role, group, status, sort]);
+  const shown = useStaged(rows, 18);
 
   const selected = rows.filter((m) => sel.has(m.id)).map((m) => m.id);
   const allOn = rows.length > 0 && selected.length === rows.length;
-  const toggle = (id: string, on: boolean) =>
+  const toggle = useSteady((id: string, on: boolean) =>
     setSel((s) => {
       const n = new Set(s);
       if (on) n.add(id);
       else n.delete(id);
       return n;
-    });
+    })
+  );
+  const openMember = useSteady((id: string) => setOpen(id));
   const clear = () => setSel(new Set());
-  const anySuspended = selected.some((id) => c.members.find((m) => m.id === id)?.suspended);
+  const anySuspended = selected.some((id) => memberOf(c, id)?.suspended);
   const filtered = q.trim() !== "" || role !== "all" || group !== "all" || status !== "all";
 
   const exportCsv = () =>
@@ -158,7 +233,7 @@ function MembersInner() {
         m.groups.map(groupName).join("; "),
         m.suspended ? "Suspended" : "Active",
         attendanceRate(c, m.id) ?? "",
-        ...(see.fees ? [(feeSummary(c, m).left / 100).toFixed(2)] : []),
+        ...(see.fees ? [(feeOf(m.id).left / 100).toFixed(2)] : []),
         m.joined,
       ]),
     ]);
@@ -169,19 +244,19 @@ function MembersInner() {
     setAlsoBan(false);
     setAsk(kind);
   };
-  const member = open ? c.members.find((m) => m.id === open) : null;
+  const member = memberOf(c, open);
   const ranked = [...c.roles].sort((a, b) => a.rank - b.rank);
 
   // What a bulk move does, in words, before it happens: who moves from where, and which role-only
   // groups they leave on the way (role-only groups follow the role).
   const moveSummary = (() => {
     if (!move) return null;
-    const notThere = selected.filter((id) => c.members.find((m) => m.id === id)?.roleId !== move);
+    const notThere = selected.filter((id) => memberOf(c, id)?.roleId !== move);
     const { ok, out } = actable(c, notThere, false, (m) => (m.suspended && !canSuspend ? "Suspended" : null));
-    const people = ok.map((id) => c.members.find((m) => m.id === id)!);
+    const people = ok.map((id) => memberOf(c, id)!);
     const from = Array.from(new Set(people.map((m) => roleName(m.roleId))));
     const leaving = Array.from(
-      new Set(people.flatMap((m) => m.groups.filter((g) => { const grp = c.groups.find((x) => x.id === g); return grp?.roleId && grp.roleId !== move; })))
+      new Set(people.flatMap((m) => m.groups.filter((g) => { const grp = groupOf(c, g); return grp?.roleId && grp.roleId !== move; })))
     ).map(groupName);
     return { people, from, leaving, out, already: selected.length - notThere.length };
   })();
@@ -335,68 +410,25 @@ function MembersInner() {
             </tr>
           </thead>
           <tbody>
-            {rows.map((m, i) => {
-              const rate = attendanceRate(c, m.id);
-              const fee = feeSummary(c, m);
+            {shown.map((m, i) => {
+              const fee = feeOf(m.id);
               return (
-                <tr key={m.id} data-on={sel.has(m.id)} onClick={() => setOpen(m.id)}>
-                  <td className="pt-col-check" onClick={(e) => e.stopPropagation()}>
-                    <Check checked={sel.has(m.id)} onChange={(v) => toggle(m.id, v)} label={`Select ${fullName(m)}`} />
-                  </td>
-                  <td>
-                    <span className="pt-person">
-                      <Avatar name={fullName(m)} size={32} tone={i} />
-                      <span>
-                        <b>
-                          {fullName(m)}
-                          {m.id === c.meId && <span className="pt-you">You</span>}
-                        </b>
-                        {m.email && <small>{m.email}</small>}
-                      </span>
-                    </span>
-                  </td>
-                  <td>{m.suspended ? <Badge tone="bad">Suspended</Badge> : <Badge tone="dark">{roleName(m.roleId)}</Badge>}</td>
-                  <td className="pt-hide-s">
-                    <span className="pt-chips" title={m.groups.map(groupName).join(", ")}>
-                      {m.groups.slice(0, 2).map((g) => (
-                        <span key={g} className="pt-chip">
-                          {groupName(g)}
-                        </span>
-                      ))}
-                      {m.groups.length > 2 && <span className="pt-chip pt-chip-more">+{m.groups.length - 2}</span>}
-                    </span>
-                  </td>
-                  <td>
-                    {rate === null ? (
-                      <span className="pt-muted" title="No required events yet">
-                        —
-                      </span>
-                    ) : (
-                      <span className="pt-rate" data-low={rate < LOW}>
-                        <span className="pt-meter" aria-hidden="true">
-                          <span style={{ width: `${rate}%` }} />
-                        </span>
-                        {rate}%
-                      </span>
-                    )}
-                  </td>
-                  {see.fees && (
-                  <td>
-                    {fee.owed === 0 ? (
-                      <span className="pt-muted" title="No membership fee applies to them">
-                        —
-                      </span>
-                    ) : fee.overdue ? (
-                      <Badge tone="bad">{money(fee.overdue)} overdue</Badge>
-                    ) : fee.left ? (
-                      <Badge tone="warn">{money(fee.left)} left</Badge>
-                    ) : (
-                      <Badge tone="good">Paid</Badge>
-                    )}
-                  </td>
-                  )}
-                  <td className="pt-hide-s pt-hide-m pt-muted pt-nowrap">{when(new Date(m.joined).getTime(), { month: "short", year: "numeric" })}</td>
-                </tr>
+                <MemberRow
+                  key={m.id}
+                  m={m}
+                  tone={i % 4}
+                  you={m.id === c.meId}
+                  on={sel.has(m.id)}
+                  role={roleName(m.roleId)}
+                  groups={c.groups}
+                  rate={attendanceRate(c, m.id)}
+                  fees={see.fees}
+                  owed={fee.owed}
+                  left={fee.left}
+                  overdue={fee.overdue}
+                  onOpen={openMember}
+                  onToggle={toggle}
+                />
               );
             })}
           </tbody>

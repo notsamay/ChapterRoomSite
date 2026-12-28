@@ -1,10 +1,10 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { useState } from "react";
-import { can, canClosePoll, fullName, pollEligible, pollHeld, type Poll } from "../data";
+import { useMemo, useState } from "react";
+import { can, canClosePoll, fullName, memberOf, pollEligible, pollHeld, type Poll } from "../data";
 import { usePortal } from "../store";
-import { ago, Avatar, Badge, Button, Empty, Icon, MemberLink, Modal, PageHead, downloadCsv, relDay, when } from "../ui";
+import { ago, Avatar, Badge, Button, Empty, Icon, MemberLink, Modal, PageHead, downloadCsv, relDay, useStaged, when } from "../ui";
 
 // Polls, as the app keeps them (the polls table, with poll_results): made on Activities for roles
 // and groups, or inside a chat or feed for the people in it, one or several answers, a closing
@@ -43,6 +43,7 @@ export default function PollsPage() {
   const [making, setMaking] = useState(false);
   const go = (id: string | null) => router.push(id ? `/portal/polls?p=${id}` : "/portal/polls");
 
+  const shown = useStaged(useMemo(() => [...c.polls].sort(order), [c.polls]), 14);
   const poll = open ? c.polls.find((x) => x.id === open) : null;
   if (poll) return <Detail poll={poll} onBack={() => go(null)} />;
 
@@ -65,7 +66,7 @@ export default function PollsPage() {
             </tr>
           </thead>
           <tbody>
-            {[...c.polls].sort(order).map((p) => {
+            {shown.map((p) => {
               const who = pollEligible(c, p);
               const n = p.voters;
               const held = pollHeld(p);
@@ -138,7 +139,7 @@ function Detail({ poll, onBack }: { poll: Poll; onBack: () => void }) {
   const total = Math.max(1, poll.options.reduce((s, o) => s + (o.votes ?? 0), 0));
   const live = isOpen(poll);
   const name = (id: string) => {
-    const m = c.members.find((x) => x.id === id);
+    const m = memberOf(c, id);
     return m ? fullName(m) : "Former member";
   };
   const max = Math.max(...poll.options.map((o) => o.votes ?? 0));

@@ -105,7 +105,117 @@ test.describe("marketing site", () => {
     }
     const frame = page.locator("#features .cr-phone-frame").first();
     await frame.scrollIntoViewIfNeeded();
-    await expect.poll(() => frame.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth)).toBe(700);
+    await expect.poll(() => frame.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0)).toBe(true);
+    // The model's frame: 700px wide, or the 1100px render of it on 2x and 3x screens.
+    expect(await frame.evaluate((el: HTMLImageElement) => el.currentSrc)).toMatch(/\/kit\/phone\/frame(-1100)?\.webp$/);
+  });
+
+  test("the phones, recordings and portal pages have at least as many pixels as the screen shows", async ({ page }) => {
+    await page.goto("/");
+    // Scroll through so everything lazy has loaded.
+    await page.evaluate(async () => {
+      document.documentElement.style.scrollBehavior = "auto";
+      for (let y = 0; y < document.documentElement.scrollHeight; y += 500) {
+        window.scrollTo(0, y);
+        await new Promise((r) => setTimeout(r, 60));
+      }
+    });
+    const pictures = [
+      ".cr-hero-phone img",
+      "#features .cr-phone-frame",
+      "#highlights .cr-phone-frame",
+      "#features .cr-phone-screen video",
+      "#highlights .cr-phone-screen video",
+      "#officers .cr-pt-screen img[data-on=true]",
+    ];
+    for (const sel of pictures) {
+      const el = page.locator(sel).first();
+      await el.scrollIntoViewIfNeeded();
+      await expect
+        .poll(() =>
+          el.evaluate(async (e: HTMLImageElement | HTMLVideoElement) => {
+            // The file's own width (naturalWidth is divided by the srcset density, so load it alone).
+            let have = 0;
+            if (e instanceof HTMLVideoElement) have = e.videoWidth;
+            else if (e.complete && e.currentSrc) {
+              const file = new Image();
+              file.src = e.currentSrc;
+              await file.decode().catch(() => {});
+              have = file.naturalWidth;
+            }
+            const need = (e as HTMLElement).offsetWidth * window.devicePixelRatio;
+            return have > 0 && have >= need * 0.99;
+          }),
+          { message: sel }
+        )
+        .toBe(true);
+    }
+  });
+
+  test("the Highlights cards: a 3x phone gets the 3x cut, a 1x computer the 2x one", async ({ browser, baseURL, isMobile }) => {
+    test.skip(!isMobile, "runs once, with screens of its own");
+    for (const [viewport, dpr, hi] of [
+      [{ width: 390, height: 844 }, 3, true],
+      [{ width: 1440, height: 900 }, 1, false],
+    ] as const) {
+      const ctx = await browser.newContext({ viewport, deviceScaleFactor: dpr, isMobile: dpr === 3, hasTouch: dpr === 3 });
+      const page = await ctx.newPage();
+      await page.goto(`${baseURL}/`, { referer: `${baseURL}/` });
+      const cards = page.locator("#highlights .cr-lifted");
+      await expect(cards).toHaveCount(6);
+      for (let i = 0; i < 6; i++) {
+        const card = cards.nth(i);
+        await card.scrollIntoViewIfNeeded();
+        await expect
+          .poll(() =>
+            card.evaluate(async (e: HTMLImageElement) => {
+              if (!e.complete || !e.currentSrc) return "loading";
+              const file = new Image();
+              file.src = e.currentSrc;
+              await file.decode().catch(() => {});
+              const enough = file.naturalWidth >= e.offsetWidth * window.devicePixelRatio * 0.99;
+              return `${e.currentSrc.includes("-1290.") ? "3x" : "2x"} ${enough ? "sharp" : "stretched"}`;
+            }),
+            { message: `card ${i} at ${viewport.width}px, ${dpr}x` }
+          )
+          .toBe(`${hi ? "3x" : "2x"} sharp`);
+      }
+      await ctx.close();
+    }
+  });
+
+  test("the setup screens: a 3x phone gets the 3x capture, and every screen has the pixels it shows", async ({ browser, baseURL, isMobile }) => {
+    test.skip(!isMobile, "runs once, with screens of its own");
+    for (const [viewport, dpr, sel, hi] of [
+      [{ width: 390, height: 844 }, 3, "#how .cr-setup-inline img", true],
+      [{ width: 1440, height: 900 }, 2, "#how .cr-setup-stage img", true],
+      [{ width: 1440, height: 900 }, 1, "#how .cr-setup-stage img", false],
+    ] as const) {
+      const ctx = await browser.newContext({ viewport, deviceScaleFactor: dpr, isMobile: viewport.width < 500, hasTouch: viewport.width < 500 });
+      const page = await ctx.newPage();
+      await page.goto(`${baseURL}/`, { referer: `${baseURL}/` });
+      const shots = page.locator(sel);
+      await expect(shots).toHaveCount(3);
+      for (let i = 0; i < 3; i++) {
+        const shot = shots.nth(i);
+        if (viewport.width > 500) await page.locator("#how .cr-setup-step").nth(i).click();
+        await shot.scrollIntoViewIfNeeded().catch(() => {});
+        await expect
+          .poll(() =>
+            shot.evaluate(async (e: HTMLImageElement) => {
+              if (!e.currentSrc) return "loading";
+              const file = new Image();
+              file.src = e.currentSrc;
+              await file.decode().catch(() => {});
+              const enough = file.naturalWidth >= e.getBoundingClientRect().width * window.devicePixelRatio * 0.99;
+              return `${e.currentSrc.includes("-1170.") ? "3x" : "2x"} ${enough ? "sharp" : "stretched"}`;
+            }),
+            { message: `setup screen ${i} at ${viewport.width}px, ${dpr}x` }
+          )
+          .toBe(`${hi ? "3x" : "2x"} sharp`);
+      }
+      await ctx.close();
+    }
   });
 
   test("the cover's phones turn towards the pointer while it is over them, the front one more", async ({ page, isMobile }) => {
@@ -120,6 +230,10 @@ test.describe("marketing site", () => {
         return Math.abs((Math.atan2(-m.m13, m.m11) * 180) / Math.PI);
       });
     expect(await angle(front)).toBeLessThan(0.01);
+    // At rest the phones have no transform at all, so they are drawn sharp, not from a 3D layer.
+    const transform = (el: typeof front) => el.evaluate((img) => getComputedStyle(img).transform);
+    expect(await transform(front)).toBe("none");
+    expect(await transform(back)).toBe("none");
     const box = (await stage.boundingBox())!;
     // Beside the phones (over the words): nothing moves.
     await page.mouse.move(40, box.y + box.height / 2, { steps: 4 });
@@ -135,11 +249,33 @@ test.describe("marketing site", () => {
         return angle(front);
       })
       .toBeGreaterThan(0.5);
-    expect(await angle(front)).toBeGreaterThan(await angle(back));
-    expect(await angle(front)).toBeLessThanOrEqual(7);
+    // Hold still until they have finished easing, then read both phones in the same frame (read one
+    // after the other while they still move, the second has turned further).
+    let last = -1;
+    await expect
+      .poll(
+        async () => {
+          const now = await angle(front);
+          const still = Math.abs(now - last) < 0.005;
+          last = now;
+          return still;
+        },
+        { intervals: [150] }
+      )
+      .toBe(true);
+    const [f, b] = await page.evaluate(() =>
+      ["front", "back"].map((side) => {
+        const img = document.querySelector(`.cr-hero-phone[data-side="${side}"] img`)!;
+        const m = new DOMMatrix(getComputedStyle(img).transform);
+        return Math.abs((Math.atan2(-m.m13, m.m11) * 180) / Math.PI);
+      })
+    );
+    expect(f).toBeGreaterThan(b);
+    expect(f).toBeLessThanOrEqual(7);
     // Off them again: they settle back.
     await page.mouse.move(40, box.y + box.height / 2, { steps: 4 });
     await expect.poll(() => angle(front)).toBeLessThan(0.05);
+    await expect.poll(() => transform(front)).toBe("none");
   });
 
   test("the big phones stand on a still reflection, with no live mirror or blend", async ({ page, isMobile }) => {
@@ -164,7 +300,7 @@ test.describe("marketing site", () => {
     await expect(floor).toBeVisible();
     // It shows the recording's first frame.
     const video = page.locator("#features .cr-phone-screen video");
-    await expect(video).toHaveAttribute("poster", /-poster\.jpg$/);
+    await expect(video).toHaveAttribute("poster", /-poster\.(jpg|webp)$/);
     const poster = await video.getAttribute("poster");
     await expect(floor.locator("img")).toHaveAttribute("src", poster!);
     await expect.poll(() => floor.locator("img").evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0)).toBe(true);
@@ -184,6 +320,85 @@ test.describe("marketing site", () => {
     await expect(ring).toHaveCSS("animation-play-state", "paused");
     await page.locator("#how .cr-setup-stage").scrollIntoViewIfNeeded();
     await expect(ring).toHaveCSS("animation-play-state", "running");
+  });
+
+  test("section backgrounds are plain layers: no blending and no mask, which Safari can barely scroll past", async ({ page, isMobile }) => {
+    const missing: string[] = [];
+    page.on("response", (res) => res.url().includes("/kit/ground/") && res.status() >= 400 && missing.push(res.url()));
+    await page.goto("/", { waitUntil: "load" });
+    const grounds = await page.locator(".cr-g-emerald, .cr-g-ivory, .cr-g-black").evaluateAll((els) =>
+      els.map((el) => {
+        const g = getComputedStyle(el);
+        const grid = getComputedStyle(el, "::before");
+        return { id: el.id, blend: g.backgroundBlendMode, mix: grid.mixBlendMode, mask: grid.maskImage, grain: /ground\/grain-/.test(g.backgroundImage), corners: grid.backgroundImage.split("/kit/ground/grid-").length - 1 };
+      })
+    );
+    expect(grounds.length).toBeGreaterThan(8);
+    for (const g of grounds) {
+      expect(g.blend.replace(/normal|[, ]/g, ""), g.id).toBe("");
+      expect(g.mix, g.id).toBe("normal");
+      expect(g.mask, g.id).toBe("none");
+      expect(g.grain, g.id).toBe(true);
+      expect(g.corners, g.id).toBeGreaterThanOrEqual(isMobile ? 2 : 4);
+    }
+    expect(missing).toEqual([]);
+  });
+
+  test("sections fade in once, and give their layer back when the page comes to rest", async ({ page }) => {
+    await page.goto("/", { waitUntil: "load" });
+    const head = page.locator("#features [data-reveal]").first();
+    await expect(page.locator(".cr-site.cr-js")).toHaveCount(1);
+    await head.scrollIntoViewIfNeeded();
+    await expect(head).toHaveClass(/is-in/);
+    await expect(head).toHaveCSS("opacity", "1");
+    await expect(head).toHaveClass(/is-done/);
+    await expect(head).toHaveCSS("will-change", "auto");
+  });
+
+  test("a recording starts once the page stops moving, not in the middle of a scroll", async ({ page }) => {
+    await page.goto("/", { waitUntil: "load" });
+    // Creeps along over the recording for a second; it must not have started by the end of that.
+    const during = await page.evaluate(async () => {
+      document.documentElement.style.scrollBehavior = "auto";
+      const video = document.querySelector<HTMLVideoElement>("#features video")!;
+      const top = video.getBoundingClientRect().top + scrollY - innerHeight / 3;
+      const until = performance.now() + 1000;
+      let y = top - 60;
+      let started = false;
+      while (performance.now() < until) {
+        scrollTo(0, (y += 1));
+        await new Promise(requestAnimationFrame);
+        started ||= !video.paused;
+      }
+      return started;
+    });
+    expect(during).toBe(false);
+    await expect.poll(() => page.locator("#features video").first().evaluate((v: HTMLVideoElement) => !v.paused)).toBe(true);
+  });
+
+  test("the map: a school's label shows only when it's pointed at, and picking it fills the form", async ({ page, isMobile }) => {
+    test.skip(isMobile, "phones have no map");
+    await page.goto("/#join", { waitUntil: "load" });
+    const dot = page.locator('.cr-map [data-school="University of Wisconsin–Madison"]');
+    await dot.scrollIntoViewIfNeeded();
+    await expect(page.locator(".cr-map .tip").filter({ visible: true })).toHaveCount(0);
+    await dot.locator(".hit").hover();
+    await expect(dot.locator(".tip")).toBeVisible();
+    await expect(page.locator(".cr-map .tip").filter({ visible: true })).toHaveCount(1);
+    await dot.locator(".hit").click();
+    await expect(page.locator("#join input").first()).toHaveValue(/Wisconsin/);
+  });
+
+  test("the nav takes the colour of the section under it", async ({ page }) => {
+    await page.goto("/", { waitUntil: "load" });
+    const nav = page.locator(".cr-nav");
+    for (const [id, ground] of [["top", "emerald"], ["features", "ivory"], ["highlights", "emerald"], ["security", "black"], ["launch", "ivory"]] as const) {
+      await page.evaluate((i) => {
+        document.documentElement.style.scrollBehavior = "auto";
+        scrollTo(0, document.getElementById(i)!.getBoundingClientRect().top + scrollY + 4);
+      }, id);
+      await expect(nav, id).toHaveAttribute("data-ground", ground);
+    }
   });
 
   test("every section after the cover starts with an eyebrow", async ({ page }) => {
@@ -227,6 +442,9 @@ test.describe("marketing site", () => {
     expect(privacy).toMatch(/Off\.[\s\S]*Medium\.[\s\S]*Max\./);
     expect(privacy).not.toMatch(/Low, Medium or High|Admin Mode|Fontshare|under Settings\./);
     expect(privacy).toContain("Profile › Privacy and safety › Delete account");
+    // What the app sends elsewhere, and what App Store Connect's App Privacy answers say it collects.
+    for (const fact of ["OpenStreetMap", "Stripe", "crash report", "We do not sell personal information or location"]) expect(privacy.toLowerCase()).toContain(fact.toLowerCase());
+    expect(privacy).not.toMatch(/never (share|collect) (your )?location/i);
     await page.goto("/terms");
     const terms = await page.locator(".cr-paper").innerText();
     expect(terms).not.toContain("[Fee, if any");
@@ -302,26 +520,58 @@ test.describe("pay link page", () => {
 });
 
 test.describe("opening screen", () => {
-  test("writes the logo on as the app does, on the green grounds' grain", async ({ page }) => {
+  test("is plain, like the app's launch screen: the logo standing still on flat Emerald", async ({ page }) => {
     const { assertClean } = watchErrors(page);
-    // A fresh visit (no referrer from the site), so the opening screen plays.
+    // A fresh visit (no referrer from the site), so the opening screen shows.
     await page.goto("/");
     const splash = page.locator(".cr-splash");
-    await expect(splash.locator("canvas.cr-splash-logo")).toHaveCount(1);
-    await expect(splash.locator(".cr-splash-ground")).toHaveCSS("background-image", /grain-soft\.png/);
-    // The script sized the canvas for the screen and drew the finished logo by the end.
-    await expect.poll(() => splash.locator("canvas").evaluate((c: HTMLCanvasElement) => c.width)).not.toBe(600);
-    const lit = () =>
-      splash.locator("canvas").evaluate((c: HTMLCanvasElement) => {
-        const d = c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data;
-        let n = 0;
-        for (let i = 3; i < d.length; i += 4) if (d[i] > 128) n++;
-        return n / (c.width * c.height);
-      });
-    await expect.poll(lit).toBeGreaterThan(0.1);
+    await expect(splash).toHaveCSS("background-color", "rgb(18, 58, 46)");
+    await expect(splash).toHaveCSS("background-image", "none");
+    // The logo is drawn inline (no file to wait for), and nothing on it moves: no write-on, no
+    // canvas, no animation on the logo itself.
+    const logo = splash.locator("svg.cr-splash-logo");
+    await expect(logo).toBeVisible();
+    await expect(logo.locator("path")).toHaveCount(2);
+    await expect(splash.locator("canvas, img, script[src]")).toHaveCount(0);
+    expect(await logo.evaluate((e) => e.getAnimations().length)).toBe(0);
+    // It sits in the middle of the screen.
+    const box = (await logo.boundingBox())!;
+    const vp = page.viewportSize()!;
+    expect(Math.abs(box.x + box.width / 2 - vp.width / 2)).toBeLessThan(2);
+    expect(Math.abs(box.y + box.height / 2 - vp.height / 2)).toBeLessThan(2);
     // Then it goes, and the page is there.
-    await expect(splash).toBeHidden({ timeout: 4000 });
+    await expect(splash).toBeHidden({ timeout: 2500 });
     await expect(page.locator("h1")).toBeVisible();
     assertClean();
+  });
+});
+
+// How the pages load (Dec 7): what is fetched first, and what is cached. See FontPreload.tsx,
+// Splash.tsx and next.config.mjs.
+test.describe("loading", () => {
+  test("each page preloads its first screen's fonts, and every preloaded font is served", async ({ page, request }) => {
+    for (const path of ["/", "/support", "/privacy"]) {
+      await page.goto(path);
+      const hrefs = await page.locator('link[rel="preload"][as="font"]').evaluateAll((links) => links.map((l) => (l as HTMLLinkElement).href));
+      expect(hrefs.length, `${path} preloads its first screen's fonts`).toBeGreaterThan(0);
+      // A font file that changes gets a new name; FontPreload.tsx says where to find it.
+      for (const href of hrefs) expect((await request.get(href)).status(), `${href} is served`).toBe(200);
+    }
+  });
+
+  test("the opening screen needs no files of its own", async ({ page }) => {
+    const asked: string[] = [];
+    page.on("request", (r) => asked.push(r.url()));
+    await page.goto("/", { waitUntil: "load" });
+    await expect(page.locator(".cr-splash")).toHaveCount(1);
+    expect(asked.filter((u) => /splash-writeon|logo-draw\.svg/.test(u))).toEqual([]);
+  });
+
+  test("pictures, recordings and scripts in public/ are cached for a while", async ({ request }) => {
+    for (const path of ["/kit/ground/grain-emerald.webp", "/kit/lockup-on-emerald.png", "/media/group-chat-poster.jpg"]) {
+      const cache = (await request.get(path)).headers()["cache-control"];
+      expect(cache, path).toContain("max-age=3600");
+      expect(cache, path).toContain("stale-while-revalidate");
+    }
   });
 });
